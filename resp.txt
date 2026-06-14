@@ -1,0 +1,70 @@
+data: {"type":"extraction","data":{"evidence_count":0,"persons_count":0,"events_count":0}}
+
+data: {"type":"text_delta","data":"你低头看"}
+
+data: {"type":"text_delta","data":"向桌上的"}
+
+data: {"type":"text_delta","data":"车票，泛"}
+
+data: {"type":"text_delta","data":"黄的纸张"}
+
+data: {"type":"text_delta","data":"上字迹渐"}
+
+data: {"type":"text_delta","data":"渐清晰—"}
+
+data: {"type":"text_delta","data":"—「乘客"}
+
+data: {"type":"text_delta","data":"：林晚」"}
+
+data: {"type":"text_delta","data":"。仿佛听"}
+
+data: {"type":"text_delta","data":"到一个温"}
+
+data: {"type":"text_delta","data":"和的女声"}
+
+data: {"type":"text_delta","data":"在广播中"}
+
+data: {"type":"text_delta","data":"念出你的"}
+
+data: {"type":"text_delta","data":"名字，但"}
+
+data: {"type":"text_delta","data":"抬头去寻"}
+
+data: {"type":"text_delta","data":"找时，却"}
+
+data: {"type":"text_delta","data":"只有车厢"}
+
+data: {"type":"text_delta","data":"轻微的隆"}
+
+data: {"type":"text_delta","data":"隆声。窗"}
+
+data: {"type":"text_delta","data":"外的绿影"}
+
+data: {"type":"text_delta","data":"开始流动"}
+
+data: {"type":"text_delta","data":"，隐约透"}
+
+data: {"type":"text_delta","data":"出一些低"}
+
+data: {"type":"text_delta","data":"矮的房屋"}
+
+data: {"type":"text_delta","data":"轮廓，像"}
+
+data: {"type":"text_delta","data":"某个熟悉"}
+
+data: {"type":"text_delta","data":"的午后。"}
+
+data: {"type":"text_delta","data":"你感到一"}
+
+data: {"type":"text_delta","data":"种既亲切"}
+
+data: {"type":"text_delta","data":"又遥远的"}
+
+data: {"type":"text_delta","data":"情绪在心"}
+
+data: {"type":"text_delta","data":"里翻涌。"}
+
+data: {"type":"narrative","data":{"next_action":"offer_choices","choices":[{"id":"a","label":"拿起车票仔细看看"},{"id":"b","label":"望向窗外流动的风景"},{"id":"c","label":"试着回忆上车前的事"}],"input_hint":"","feedback_type":"new_choice"}}
+
+data: {"type":"done"}
+
