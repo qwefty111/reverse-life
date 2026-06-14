@@ -12,12 +12,18 @@ export default function Home() {
         <p className="text-sm text-gray-400 mb-10 leading-relaxed">
           看见另一条人生，与当下和解，决定下一步。
         </p>
-        <div className="flex gap-3 justify-center">
+        <div className="flex gap-3 justify-center flex-wrap">
+          <Link
+            href="/game"
+            className="bg-gray-900 text-white px-8 py-3 rounded-lg hover:bg-black transition border border-gray-800"
+          >
+            🚂 登上《回程》列车
+          </Link>
           <Link
             href="/collect"
-            className="bg-black text-white px-8 py-3 rounded-lg hover:bg-gray-800 transition"
+            className="bg-black text-white px-6 py-3 rounded-lg hover:bg-gray-800 transition text-sm"
           >
-            开始采集
+            逆转人生（旧版）
           </Link>
           <Link
             href="/settings"

@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 《回程》— AI 文字人生互动游戏
 
-## Getting Started
+> 你在一列穿越自己人生的列车上醒来。从现在的生活开始，通过自然的剧情对话回顾真实人生，在重要节点换乘，体验"如果当初"的平行线路。
 
-First, run the development server:
+**主题**：现在未必是所有可能人生中最完美的一条，但它是唯一仍然可以继续改变的一条。
+
+---
+
+## 快速开始
+
+### 前置条件
+- Node.js 20+（开发用 24 LTS）
+- 一个 OpenAI 兼容的 LLM API（DeepSeek / GLM / OpenAI / Kimi 等均可）
+
+### 启动
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd reverse-life
+pnpm install
+pnpm build
+pnpm start            # → http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 配置 LLM
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+打开 `http://localhost:3000/settings`，填写 Base URL / API Key / Model，点"测试连接"。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 进入游戏
 
-## Learn More
+`http://localhost:3000/game` → 从首页点"登上《回程》列车"。
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 玩法
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **醒来**：补全车票（称呼）
+2. **现在的车厢**：自然对话，系统隐性采集当前生活/责任/人物
+3. **来时的路线**：选探索方向，追问关键转折
+4. **换乘站**：系统识别 3 个"如果当初"节点
+5. **平行人生**：换乘，进入另一条人生的第一站
 
-## Deploy on Vercel
+**任何时候**：输入"这不准确"修正 / "暂时不回答"跳过 / 侧边栏查看车票线路记忆卡人物 / 删除全部数据。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 开发
+
+```bash
+pnpm test             # 59 个测试
+pnpm dev              # 热更新开发
+```
+
+文档：[ARCHITECTURE.md](./ARCHITECTURE.md) · [ASSUMPTIONS.md](./ASSUMPTIONS.md) · [PROMPTS.md](./PROMPTS.md) · [PRIVACY.md](./PRIVACY.md)
+
+## 公网部署
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+License: MIT

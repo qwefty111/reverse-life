@@ -102,6 +102,177 @@ export async function createDb(opts: DbOptions = {}): Promise<Db> {
           salience REAL NOT NULL,
           created_at TEXT DEFAULT (datetime('now'))
         );
+
+        -- ===== 《回程》列车游戏表 =====
+        CREATE TABLE IF NOT EXISTS game_sessions (
+          id TEXT PRIMARY KEY,
+          nickname TEXT,
+          age INTEGER,
+          birth_year INTEGER,
+          current_city TEXT,
+          current_route_id TEXT,
+          current_scene_id INTEGER,
+          current_chapter TEXT,
+          transfer_count INTEGER DEFAULT 0,
+          game_state TEXT DEFAULT 'awakening',
+          consecutive_questions INTEGER DEFAULT 0,
+          interaction_count INTEGER DEFAULT 0,
+          privacy_mode INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          role TEXT NOT NULL,
+          content TEXT NOT NULL,
+          scene_type TEXT,
+          metadata TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS evidence_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          content TEXT NOT NULL,
+          source_type TEXT NOT NULL,
+          category TEXT,
+          time_range TEXT,
+          confidence REAL DEFAULT 0.5,
+          confirmation_status TEXT DEFAULT 'unconfirmed',
+          sensitive_level INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS life_stages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          start_age INTEGER,
+          end_age INTEGER,
+          location TEXT,
+          role TEXT,
+          core_goal TEXT,
+          resources TEXT,
+          constraints TEXT,
+          emotion TEXT,
+          confirmed INTEGER DEFAULT 0,
+          ord INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS life_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          event_year INTEGER,
+          location TEXT,
+          related_persons TEXT,
+          direct_result TEXT,
+          long_term_impact TEXT,
+          info_type TEXT DEFAULT 'confirmed_fact',
+          confidence REAL DEFAULT 0.5,
+          is_transfer_candidate INTEGER DEFAULT 0,
+          transfer_score REAL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS persons (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          relation_type TEXT,
+          met_stage TEXT,
+          current_status TEXT,
+          support_type TEXT,
+          pressure_type TEXT,
+          decision_influence REAL DEFAULT 0,
+          route_dependent INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS trait_signals (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          signal_type TEXT NOT NULL,
+          intensity REAL DEFAULT 0.5,
+          source_event TEXT,
+          confidence REAL DEFAULT 0.5,
+          life_stage TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS memory_cards (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          card_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          content TEXT,
+          status TEXT DEFAULT 'active',
+          related_event_id INTEGER,
+          transferable INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS decision_nodes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          original_choice TEXT NOT NULL,
+          real_options TEXT,
+          resources TEXT,
+          constraints TEXT,
+          affected_persons TEXT,
+          value_conflict TEXT,
+          current_regret TEXT,
+          node_score REAL DEFAULT 0,
+          is_transfer_station INTEGER DEFAULT 0,
+          event_year INTEGER
+        );
+
+        CREATE TABLE IF NOT EXISTS routes (
+          id TEXT PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          parent_route_id TEXT,
+          branch_node_id INTEGER,
+          change_variables TEXT,
+          status TEXT DEFAULT 'active',
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS route_states (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          route_id TEXT NOT NULL,
+          age INTEGER,
+          city TEXT,
+          education TEXT,
+          career TEXT,
+          skills TEXT,
+          economy TEXT,
+          relationships TEXT,
+          responsibilities TEXT,
+          autonomy REAL DEFAULT 0.5,
+          competence REAL DEFAULT 0.5,
+          relatedness REAL DEFAULT 0.5,
+          current_goal TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS story_scenes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          route_id TEXT NOT NULL,
+          scene_order INTEGER NOT NULL,
+          scene_type TEXT NOT NULL,
+          scene_text TEXT,
+          available_choices TEXT,
+          chosen_result TEXT,
+          state_changes TEXT,
+          status TEXT DEFAULT 'pending'
+        );
+
+        CREATE TABLE IF NOT EXISTS inferences (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          content TEXT NOT NULL,
+          supporting_evidence TEXT,
+          opposing_evidence TEXT,
+          confidence REAL DEFAULT 0.5,
+          user_confirmed INTEGER DEFAULT 0
+        );
       `);
       persist();
       return instance;
