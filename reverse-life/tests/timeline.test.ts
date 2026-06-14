@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTimelineNodes } from '../src/lib/timeline';
+import { buildTimelineNodes } from '../lib/timeline';
 
 describe('buildTimelineNodes', () => {
   it('picks top salience nodes, capped at 8', () => {

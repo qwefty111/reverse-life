@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_QUESTIONS, pickByLevel, pickSequence, L1_COUNT, L2_COUNT, L3_COUNT } from '../src/lib/questions';
+import { ALL_QUESTIONS, pickByLevel, pickSequence, L1_COUNT, L2_COUNT, L3_COUNT } from '../lib/questions';
 
 describe('questions', () => {
   it('has at least 10 questions per level', () => {

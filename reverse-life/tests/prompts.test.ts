@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTaggingResponse, parsePivotResponse } from '../src/lib/prompts';
+import { parseTaggingResponse, parsePivotResponse } from '../lib/prompts';
 
 describe('parseTaggingResponse', () => {
   it('parses valid JSON tag output', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { affectedDimensions, EVENT_GRAPH } from '../src/lib/event-graph';
+import { affectedDimensions, EVENT_GRAPH } from '../lib/event-graph';
 
 describe('event-graph', () => {
   it('career change affects career + wealth', () => {

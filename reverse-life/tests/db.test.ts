@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createDb, settingsSchema, fragmentSchema } from '../src/lib/db';
+import { createDb, settingsSchema, fragmentSchema } from '../lib/db';
 
 describe('db', () => {
   let db: Awaited<ReturnType<typeof createDb>>;
@@ -81,7 +81,7 @@ describe('db', () => {
 
   it('lists fragments ordered by anchor_year ascending', () => {
     db.insertFragment({ raw_answer: 'b', anchor_year: 2010, event_type: 'career', dimensions: ['career'], polarity: 'neutral', salience: 0.5 });
-    db.insertFragment({ raw_answer: 'a', anchor_year: 2005, event_type: 'family', dimensions: ['family' as any], polarity: 'positive', salience: 0.3 });
+    db.insertFragment({ raw_answer: 'a', anchor_year: 2005, event_type: 'family', dimensions: ['self' as any], polarity: 'positive', salience: 0.3 });
     const list = db.listFragments();
     expect(list[0].anchor_year).toBe(2005);
     expect(list[1].anchor_year).toBe(2010);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectHighRisk, scorePhq2, PHQ2_THRESHOLD, HOTLINE_TEXT } from '../src/lib/safety';
+import { detectHighRisk, scorePhq2, PHQ2_THRESHOLD, HOTLINE_TEXT } from '../lib/safety';
 
 describe('safety', () => {
   it('flags self-harm ideation', () => {

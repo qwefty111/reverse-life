@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { callLLM } from '../src/lib/llm-client';
+import { callLLM } from '../lib/llm-client';
 
 describe('llm-client', () => {
   it('calls OpenAI-compatible endpoint and returns content', async () => {
@@ -12,7 +12,7 @@ describe('llm-client', () => {
     const result = await callLLM({
       settings: { base_url: 'https://api.x.com/v1', api_key: 'sk-x', model: 'm' },
       system: 'You are a JSON generator',
-      user: 'extract year from "2019å¹´"',
+      user: 'extract year from "2019å¹?',
       fetchImpl: fakeFetch as any,
     });
     expect(result).toBe('{"year":2019,"ok":true}');
