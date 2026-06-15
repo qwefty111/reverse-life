@@ -1,0 +1,69 @@
+# 验收速查与已知限制
+
+更新时间：2026-06-15（端到端试玩与内容深挖后）
+适用版本：master 工作树（含 UX-001/002/004 修复）
+配套文档：ACCEPTANCE.md（完整验收标准）、PLAYTEST_REPORT.md（试玩结论）、UX_BUGS.md（问题清单）
+
+## 一、快速复测命令
+
+```powershell
+cd C:\Users\付天宇\ZCodeProject\reverse-life
+pnpm.cmd exec tsc --noEmit            # 预期：0 错误
+pnpm.cmd test                          # 预期：19 文件 / 134 测试全过
+
+# UI 端到端（需先起 dev server，NODE_ENV 必须为 development）
+set "NODE_ENV=development" && set "APP_DB_PATH=.runtime/playtest.db" && pnpm.cmd dev
+set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
+# 预期：UI smoke passed: mobile first-playthrough path completed
+```
+
+## 二、本轮内容质量验收结论（fallback 路径，无 LLM）
+
+| 环节 | 结论 | 关键证据 |
+|---|---|---|
+| 开场 9 步 | ✅ | 选择题是价值冲突；文案文学化；允许跳过 |
+| 来时路线 4 站 | ✅ | 从近处切入；采集为换乘铺垫 |
+| 章节生成 | ✅ | 标题结合玩家输入（城市/人物/职业）；有年龄/角色/目标/事实边界 |
+| 章节编辑 | ✅ | 补充/改标题/调序/封存/确认全部生效 |
+| 换乘候选 | ✅（修复后）| 暴露 could_change + could_lose；could_lose 含真实人物 |
+| 五幕调查 | ✅ | 五步结构完整；reload 可恢复 |
+| 平行五站 | ✅ | 每站有戏剧功能；得失同存；标 parallel_fiction |
+| 对照 | ✅ | 个性化；明确"虚构推演""非优劣比较" |
+| 行动卡 | ✅ | 三件具体小事呼应玩家输入；72h；反焦虑收尾 |
+
+## 三、SillyTavern 架构层验收
+
+融合层（WorldInfo/PromptManager/PromptInjections/token-budget/节奏硬规则）已完全接入主叙事路径：`messages route → narrativeSystemPrompt → narrativePromptStack → composePromptSlots + buildGameWorldInfo + buildRuntimePromptInjections`。
+
+**注意**：这些模块仅在 LLM 配置时实际驱动模型。fallback 路径不走 LLM，模块虽被构建但不影响 fallback 输出。真实 LLM 下的激活准确性/首字延迟/JSON 失败率待验证。
+
+## 四、已知限制
+
+### L0：阻断真实 LLM 验证
+- 无真实 provider key：prompt 栈/WorldInfo 运行时效果全部未验证。
+- 无并发压测：100 并发稳定性未知。
+- 无成本统计：每局 token 成本未知。
+
+### L1：影响体验完整度
+- 换乘调查草稿存 localStorage：换设备/清缓存不保证恢复。
+- 无账号系统：匿名试玩转正未实现。
+- data/app.db 仍被 Git 跟踪：gitignore 已隔离 *.db，历史 tracked 文件需专门清理。
+
+### L2：打磨项
+- UX-003：换乘执行缺 change_variables 时裸 400，无引导文案。
+- UX-006：同一人物跨 step 提取出不同 name（"女朋友小苏" vs "小苏"），需人名归一化去重。
+- 流式等待：真实 LLM 首字慢时，input 不渲染期间的前端 status 文案覆盖度待验证。
+
+### L3：商业化未完成（不阻塞内容验收，阻塞收费上线）
+- 账号/支付/权益/退款/客服闭环：仅骨架。
+- 生产数据库：仍是 sql.js SQLite 原型。
+- Admin 权限/内容审核/Prompt 灰度：仅骨架。
+- 合规（ICP/个保法/生成式AI）：未启动。
+
+## 五、本轮变更清单（未提交）
+
+- 修改 `ui-smoke.cjs`：waitForText 增加轮次就绪判断
+- 修改 `app/api/game/sessions/[id]/messages/route.ts`：UX-002（affected_persons 个性化）+ UX-004（extractPersonName）
+- 新增 `tests/agpl-boundary.test.ts`：AGPL 边界工程强制
+- 新增 `PLAYTEST_REPORT.md`、`UX_BUGS.md`、`docs/superpowers/plans/2026-06-15-huicheng-commercial-readiness.md`
+- 新增本文件
