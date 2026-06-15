@@ -1132,6 +1132,67 @@ export const CARRIAGE_OBJECT_SCENES: Record<string, NarrativeAction> = {
   },
 };
 
+/**
+ * 平行人生途中的随机列车插曲。
+ * 打破"下一站一定是 X"的可预测节奏，让玩家无法完全预判。
+ * 25% 概率触发（第 1 站和最后一站不触发，保证开局和收尾的完整性）。
+ */
+const RANDOM_TRAIN_EVENTS = [
+  {
+    id: 'stranger_boards',
+    text: `列车晃了一下。车门开了，一个提着旧皮箱的人走进来，坐在了你对面。
+
+他没有看你，只是从皮箱里拿出一封信，看了看，又放回去。
+
+"这不是我的列车。"他说，像是在对自己解释。"但每趟车都会有人上错。"
+
+他很快在下一站下了车。皮箱里那封信，你不小心瞥到了一行字——
+
+那是一个你很熟悉的名字。`,
+  },
+  {
+    id: 'unexpected_stop',
+    text: `列车突然减速，停在了一段没有站名的隧道里。
+
+广播沉默了很久。窗外的黑暗什么也看不见。
+
+终于，一个不像列车员的声音说：
+
+"前方信号未确认。请乘客利用这段时间，想一想：在这条平行线上，你最害怕失去的不是机会，而是什么？"
+
+列车重新启动时，你发现自己的手在轻微发抖。`,
+  },
+  {
+    id: 'broadcast_glitch',
+    text: `广播突然发出一段不属于这趟列车的声音。
+
+是一段天气预报，报的是你原线路那座城市的天气。然后是一段很短的音乐，像是很久以前听过的。
+
+信号恢复正常后，列车员的声音回来了，好像什么都没发生。
+
+但你确定：那条原线路，此刻正在下雨。`,
+  },
+  {
+    id: 'mirror_window',
+    text: `你望向车窗。这一次，玻璃上映出的不是你现在的脸。
+
+是另一个版本的你——穿着你从未穿过的衣服，在一个你没去过的办公室里。
+
+那个你对上了你的目光，笑了一下，然后转身走开了。
+
+窗外的风景恢复正常。你不确定刚才是不是幻觉。`,
+  },
+];
+
+export function maybeRandomTrainEvent(order: number): string | null {
+  // 第 1 站和最后 1 站不触发，保证开局/收尾完整
+  if (order <= 1 || order >= 5) return null;
+  // 25% 概率
+  if (Math.random() > 0.25) return null;
+  const event = RANDOM_TRAIN_EVENTS[Math.floor(Math.random() * RANDOM_TRAIN_EVENTS.length)];
+  return event.text;
+}
+
 export function fallbackParallelScene(order: number, lastChoice?: string): CommercialParallelScene {
   const scenes: Record<number, CommercialParallelScene> = {
     1: {

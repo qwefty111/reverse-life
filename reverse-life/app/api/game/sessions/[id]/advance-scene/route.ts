@@ -8,7 +8,7 @@ import {
 } from '@/lib/game/db';
 import { routeSimulatorPrompt } from '@/lib/game/engine';
 import { auditNarrative } from '@/lib/game/auditor';
-import { fallbackParallelScene } from '@/lib/game/content';
+import { fallbackParallelScene, maybeRandomTrainEvent } from '@/lib/game/content';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -109,6 +109,12 @@ export async function POST(
   }
   if (!scene) {
     scene = fallbackParallelScene(nextOrder, choiceId);
+  }
+
+  // 随机列车插曲：25% 概率在场景前插入意外事件，打破可预测节奏
+  const randomEvent = maybeRandomTrainEvent(nextOrder);
+  if (randomEvent) {
+    scene = { ...scene, scene_text: `${randomEvent}\n\n---\n\n${scene.scene_text}` };
   }
 
   // ── Consistency Auditor：校验平行人生场景一致性 ──
