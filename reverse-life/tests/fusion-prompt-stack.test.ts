@@ -23,11 +23,19 @@ function makeRealisticContext(overrides: Partial<GameSession> = {}) {
   const session: GameSession = {
     id: 'sess_test_parallel',
     nickname: '林晚',
+    age: 32,
+    birth_year: 1994,
+    current_city: '宁波',
+    current_route_id: 'route_test_1',
+    current_scene_id: 3,
+    current_chapter: '平行人生',
+    transfer_count: 1,
     game_state: 'parallel_life',
+    consecutive_questions: 0,
     interaction_count: 28,
-    current_route_id: 1,
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    privacy_mode: 0,
+    created_at: '2026-06-15 00:00:00',
+    updated_at: '2026-06-15 00:00:00',
     ...overrides,
   };
 

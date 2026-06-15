@@ -171,6 +171,12 @@ export async function POST(
           timeoutMs: NARRATIVE_LLM_TIMEOUT_MS,
           maxRetries: 0,
           providerOptions: { maxTokens: NARRATIVE_LLM_MAX_TOKENS },
+          trace: {
+            sessionId,
+            flowVersionId: 'huicheng-commercial-v1',
+            contentNodeId: `narrative.${session.game_state}`,
+            purpose: 'narrative',
+          },
         });
 
         // 解析叙事 JSON
@@ -227,6 +233,12 @@ export async function POST(
                 timeoutMs: REPAIR_LLM_TIMEOUT_MS,
                 maxRetries: 0,
                 providerOptions: { maxTokens: NARRATIVE_LLM_MAX_TOKENS },
+                trace: {
+                  sessionId,
+                  flowVersionId: 'huicheng-commercial-v1',
+                  contentNodeId: `narrative.${session.game_state}`,
+                  purpose: 'repair',
+                },
               });
               const retryNarrative = JSON.parse(extractJson(retryRaw));
               // 再次审计
@@ -831,6 +843,12 @@ async function extractAndPersistGameInfo(
       timeoutMs: EXTRACT_LLM_TIMEOUT_MS,
       maxRetries: 0,
       providerOptions: { maxTokens: EXTRACT_LLM_MAX_TOKENS },
+      trace: {
+        sessionId,
+        flowVersionId: 'huicheng-commercial-v1',
+        contentNodeId: `extraction.${session.game_state}`,
+        purpose: 'extraction',
+      },
     });
     const extracted = JSON.parse(extractJson(extractRaw)) ?? empty;
 
