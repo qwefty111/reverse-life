@@ -186,9 +186,15 @@ export function extractorSystemPrompt(): string {
 
 /**
  * Route Simulator（平行人生模拟器）prompt。
+ * 5 站每站有独立的、严格的机制要求（spec 第十二条）。
  */
-export function routeSimulatorPrompt(changeVar: string, originalContext: string,
-  sceneNumber: number, routeState: any): string {
+export function routeSimulatorPrompt(
+  changeVar: string,
+  originalContext: string,
+  sceneNumber: number,
+  routeState: any,
+  previousScenes: Array<{ order: number; text: string; chosen?: string }> = [],
+): string {
   const stationNames = [
     '第一站：改变后的第一个月',
     '第二站：第一次真实机会',
@@ -198,42 +204,82 @@ export function routeSimulatorPrompt(changeVar: string, originalContext: string,
   ];
   const stationName = stationNames[sceneNumber - 1] ?? `第${sceneNumber}站`;
 
+  // 每站独立的硬要求
+  const stationRequirements: Record<number, string> = {
+    1: `# 本站硬要求（第一站）
+- 玩家进入新环境，但【不会自动拥有新能力】——改变专业不等于掌握专业，改变城市不等于认识新朋友。
+- 突出"陌生感"和"能力落差"。
+- 给 3 个行为选择（求助/自学/拖延/怀疑 等真实反应）。
+- state_changes 必须包含至少一个 down（能力或自信的落差）。`,
+
+    2: `# 本站硬要求（第二站）
+- 给予原人生【没有的真实收益】——新实习、新城市、新朋友、新技能、新职业入口之一。
+- 这个机会必须具有真实吸引力（不是天上掉馅饼，是换乘后合理的可能）。
+- 给 3 个选择。
+- state_changes 必须包含至少一个 up（新机会的维度）。`,
+
+    3: `# 本站硬要求（第三站·蝴蝶效应，必填）
+- 【必须触发蝴蝶效应】：至少一个原人生的重要人物或事件发生明显变化。
+- 典型场景：玩家认出原人生里认识的人，但对方不认识玩家——"不好意思，我们认识吗？"
+- 或者：原人生里发生的事，在这条线里没有发生。
+- butterfly_effect 字段必填，描述具体变化。
+- 给 3 个选择。`,
+
+    4: `# 本站硬要求（第四站）
+- 某维度【明显改善】（收入/兴趣/自由/技能/成就之一）。
+- 【同时】出现新的代价（家庭距离/新压力/关系消失/身份改变/时间减少之一）。
+- 严禁只给收益不给代价。
+- state_changes 必须同时有 up 和 down。
+- 给 3 个选择。`,
+
+    5: `# 本站硬要求（第五站·新选择）
+- 展示这条平行人生的"现状"，让玩家判断值不值。
+- 生成新的换乘机会（可以再次换乘、返回原线、或留下）。
+- 给至少 4 个选择：留下 / 返回原线 / 再次换乘 / 查看人生对照。
+- 如果玩家到此站，应有一条"对照"叙事：这条线和原线分别得到了什么、失去了什么。`,
+  };
+
+  // 已发生场景的摘要（让 LLM 知道前几站发生了什么，保证连续性）
+  const historySummary = previousScenes.length > 0
+    ? previousScenes.map(s => `第${s.order}站：${s.text.slice(0, 80)}...${s.chosen ? `（玩家选择了：${s.chosen}）` : ''}`).join('\n')
+    : '（这是第一站，无前序）';
+
   return `你是《回程》的平行人生模拟器。玩家选择换乘，关键改变是：${changeVar}。
 
-# 平行人生规则（硬约束）
-1. 每条平行线路必须同时有：至少一项真实改善 + 至少一项真实代价 + 至少一项关系/环境变化 + 至少一项不可逆变化。
+# 平行人生全局规则（硬约束，每站都适用）
+1. 整条平行线路必须同时有：≥1 真实改善 + ≥1 真实代价 + ≥1 关系/环境变化 + ≥1 不可逆变化。
 2. 严禁写成全面升级，也严禁写成惩罚。
-3. 玩家不会自动获得新能力——改变专业不等于掌握专业。
-4. 玩家真实人生里的人物，可能因路径改变而不再相遇（蝴蝶效应）。
+3. 玩家不会自动获得新能力。
+4. 玩家真实人生里的人物，可能因路径改变而不再相遇。
 5. 所有内容标注为 parallel_fiction（虚构推演）。
+6. 【连续性】必须基于前序场景的状态推进，不能忘记前面发生了什么。
 
 # 当前场景
-${stationName}
+${stationName}（共 5 站，这是第 ${sceneNumber} 站）
 
-# 平行线路当前状态
+${stationRequirements[sceneNumber] ?? stationRequirements[5]}
+
+# 已发生的场景（保证连续性）
+${historySummary}
+
+# 平行线路当前累积状态
 ${JSON.stringify(routeState, null, 2)}
 
 # 玩家原人生的关键上下文（用于锚点碰撞）
 ${originalContext}
 
-# 各站要求
-- 第一站：玩家进入新环境，不会自动拥有新能力。给 3 个行为选择。
-- 第二站：给原人生没有的真实收益（实习/新城市/新朋友/新技能）。给 3 个选择。
-- 第三站：触发蝴蝶效应——至少一个原人生重要人物或事件发生明显变化。
-- 第四站：某维度明显改善，同时出现新的代价。
-- 第五站：生成新的换乘机会，玩家可留/返/再换。
-
 # 输出格式（严格 JSON）
 {
-  "scene_text": "叙事文字，第二人称，120-250 字，有画面感",
+  "scene_text": "叙事文字，第二人称，120-250 字，有画面感，延续前序场景的连续性",
   "next_action": "offer_choices",
   "choices": [
     {"id":"a","label":"选项A"},
     {"id":"b","label":"选项B"},
     {"id":"c","label":"选项C"}
   ],
-  "state_changes": {"career":"up","relationship":"down","economy":"flat"},
-  "butterfly_effect": "描述蝴蝶效应（第三站必填，其他站可选）"
+  "state_changes": {"career":"up|down|flat","relationship":"up|down|flat","economy":"up|down|flat","health":"up|down|flat","self":"up|down|flat"},
+  "butterfly_effect": "蝴蝶效应描述（第三站必填，其他站可选）",
+  "parallel_label": "用一句话标注本站的虚构性质，如'这是换乘后的虚构推演'"
 }
 只输出 JSON。`;
 }

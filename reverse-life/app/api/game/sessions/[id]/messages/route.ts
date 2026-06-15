@@ -67,6 +67,11 @@ export async function POST(
     });
   }
 
+  // ── 分支：如果当前在平行人生，走 advance-scene 逻辑（SSE 包装）──
+  if (session.game_state === 'parallel_life' && (choiceId || userMessage)) {
+    return handleParallelAdvance(sessionId, session, settings, choiceId ?? '', userContent);
+  }
+
   // ── 步骤 1：信息抽取（并行可做，但为降延迟先抽取再叙事）──
   const ctx = await buildGameContext(sessionId, session);
   let extracted: any = { evidence: [], persons: [], events: [], trait_signals: [] };
@@ -226,5 +231,168 @@ export async function POST(
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
     },
+  });
+}
+
+// ── 平行人生推进：SSE 包装 advance-scene 逻辑 ──
+async function handleParallelAdvance(
+  sessionId: string,
+  session: any,
+  settings: any,
+  choiceId: string,
+  userContent: string,
+): Promise<Response> {
+  const { listScenes, addScene, addMessage, getRoute, listLifeEvents, updateSession } = await import('@/lib/game/db');
+  const { routeSimulatorPrompt } = await import('@/lib/game/engine');
+
+  const MAX_SCENES = 5;
+  const routeId = session.current_route_id;
+  if (!routeId) {
+    return new Response(JSON.stringify({ error: '无当前路线' }), {
+      status: 400, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const scenes = await listScenes(routeId);
+  const currentOrder = scenes.length;
+  const nextOrder = currentOrder + 1;
+
+  // 已走完 5 站 → 收尾选项
+  if (nextOrder > MAX_SCENES) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        const send = (obj: any) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        const finalText = `五站已经走完。你在这条平行的人生里，得到了一些，也失去了一些。
+
+现在，你可以做一个选择。
+
+——这趟列车还会继续开。无论你选什么，故事都没有真正结束。`;
+
+        // 流式发送收尾文字
+        for (let i = 0; i < finalText.length; i += 4) {
+          send({ type: 'text_delta', data: finalText.slice(i, i + 4) });
+        }
+        send({
+          type: 'narrative',
+          data: {
+            next_action: 'offer_choices',
+            choices: [
+              { id: 'stay', label: '留在当前线路' },
+              { id: 'return', label: '返回原线路' },
+              { id: 'compare', label: '查看人生对照' },
+              { id: 'transfer_again', label: '再次换乘' },
+            ],
+            feedback_type: 'parallel_finale',
+          },
+        });
+        send({ type: 'done' });
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' },
+    });
+  }
+
+  // 取本路线 change_var + 原人生上下文
+  const route = await getRoute(routeId);
+  const changeVar = route?.change_variables
+    ? (JSON.parse(route.change_variables).change ?? '未知改变')
+    : '未知改变';
+  const events = await listLifeEvents(sessionId);
+  const originalContext = events.slice(-8).map(e => `${e.event_year ?? '?'}: ${e.title}`).join('\n');
+
+  // 前序场景摘要
+  const previousScenes = scenes.map(s => ({
+    order: s.scene_order,
+    text: s.scene_text ?? '',
+    chosen: s.chosen_result ?? undefined,
+  }));
+
+  // 构建累积状态
+  const DIM_DELTAS: Record<string, number> = { up: 1, down: -1, flat: 0 };
+  const routeState: any = {
+    age: session.age,
+    city: session.current_city,
+    career: '平行人生中',
+    dimension_scores: { career: 0, relationship: 0, economy: 0, health: 0, self: 0 },
+  };
+  const dimScores = routeState.dimension_scores as Record<string, number>;
+  for (const s of scenes) {
+    try {
+      const changes: Record<string, string> = s.state_changes ? JSON.parse(s.state_changes) : {};
+      for (const [dim, delta] of Object.entries(changes)) {
+        if (dim in dimScores && delta in DIM_DELTAS) {
+          dimScores[dim] += DIM_DELTAS[delta];
+        }
+      }
+    } catch {}
+  }
+
+  // 调 LLM 生成下一站
+  let scene: any;
+  try {
+    const raw = await callLLM({
+      settings,
+      system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes),
+      user: `玩家在上一站选择了：${userContent}。请推进到第 ${nextOrder} 站。`,
+      temperature: 0.85,
+    });
+    scene = JSON.parse(extractJson(raw));
+  } catch {
+    scene = {
+      scene_text: `列车继续向前。窗外的风景在变，你也在这条平行的人生里继续走着。有些东西正在靠近，有些正在远去。`,
+      next_action: 'offer_choices',
+      choices: [
+        { id: 'a', label: '继续往前' },
+        { id: 'b', label: '停下来想想' },
+        { id: 'c', label: '回头看看来时的路' },
+      ],
+      state_changes: {},
+    };
+  }
+
+  // 保存场景
+  const sceneId = await addScene(routeId, nextOrder, `parallel_station_${nextOrder}`,
+    scene.scene_text, scene.choices);
+  await updateSession(sessionId, { current_scene_id: sceneId });
+  await addMessage(sessionId, 'narrator', scene.scene_text, 'parallel_scene',
+    { route_id: routeId, scene_order: nextOrder });
+
+  // SSE 流式返回
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      const send = (obj: any) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+
+      // 蝴蝶效应事件（第 3 站特殊提示）
+      if (nextOrder === 3 && scene.butterfly_effect) {
+        send({ type: 'unlock', data: { type: 'butterfly_effect', description: scene.butterfly_effect } });
+      }
+
+      // 流式发送叙事文本
+      const text = scene.scene_text ?? '';
+      for (let i = 0; i < text.length; i += 4) {
+        send({ type: 'text_delta', data: text.slice(i, i + 4) });
+      }
+
+      send({
+        type: 'narrative',
+        data: {
+          next_action: scene.next_action ?? 'offer_choices',
+          choices: scene.choices,
+          feedback_type: nextOrder === 3 ? 'butterfly_effect' : 'parallel_scene',
+          station: nextOrder,
+          is_last_station: nextOrder === MAX_SCENES,
+        },
+      });
+      send({ type: 'done' });
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
+    headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' },
   });
 }
