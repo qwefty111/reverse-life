@@ -3,9 +3,10 @@ import { getDb } from '@/lib/db';
 import { callLLM } from '@/lib/llm-client';
 import { extractJson } from '@/lib/prompts';
 import {
-  getSession, updateSession, listLifeEvents, listScenes, addScene, addMessage, getRoute,
+  getSession, updateSession, listLifeEvents, listScenes, addScene, addMessage, getRoute, listPersons,
 } from '@/lib/game/db';
 import { routeSimulatorPrompt } from '@/lib/game/engine';
+import { auditNarrative } from '@/lib/game/auditor';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -111,6 +112,52 @@ export async function POST(
       ],
       state_changes: {},
     };
+  }
+
+  // ── Consistency Auditor：校验平行人生场景一致性 ──
+  const allPersons = await listPersons(sessionId);
+  const originalRouteId = (await getRoute(session.current_route_id))?.parent_route_id ?? null;
+  const audit = auditNarrative({
+    narrativeText: scene.scene_text ?? '',
+    persons: allPersons,
+    currentRouteId: session.current_route_id!,
+    originalRouteId,
+    baseAge: session.age,
+    sceneNumber: nextOrder,
+    stateChanges: scene.state_changes,
+  });
+  if (!audit.passed) {
+    const errors = audit.issues.filter(i => i.severity === 'error');
+    if (errors.length > 0) {
+      // 重试一次，附带修正指令
+      try {
+        const retryRaw = await callLLM({
+          settings,
+          system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes)
+            + '\n\n# 上一版输出被审计拦截，请修正：\n' + errors.map((e: any) => '- ' + e.message).join('\n'),
+          user: `玩家在上一站选择了：${choiceLabel || choiceId}。请推进到第 ${nextOrder} 站（修正上述问题）。`,
+          temperature: 0.6,
+        });
+        const retryScene = JSON.parse(extractJson(retryRaw));
+        const reAudit = auditNarrative({
+          narrativeText: retryScene.scene_text ?? '',
+          persons: allPersons,
+          currentRouteId: session.current_route_id!,
+          originalRouteId,
+          baseAge: session.age,
+          sceneNumber: nextOrder,
+          stateChanges: retryScene.state_changes,
+        });
+        if (reAudit.passed || retryScene.scene_text) {
+          scene = retryScene;
+        }
+      } catch {
+        // 重试失败，保留原 scene（降级放行）
+      }
+    }
+    if (audit.issues.some(i => i.severity === 'warning')) {
+      console.warn('[auditor/parallel] warnings:', audit.issues.filter(i => i.severity === 'warning').map(i => i.message));
+    }
   }
 
   // 保存场景

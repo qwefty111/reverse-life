@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+data
+*.log
+.env
+.env.local
+*.md
+!README.md
+tests
+vitest.config.ts
+data.db
+data.db-journal
+data.db-wal

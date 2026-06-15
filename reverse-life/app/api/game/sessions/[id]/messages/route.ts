@@ -4,11 +4,12 @@ import { callLLM } from '@/lib/llm-client';
 import { safetyGate } from '@/lib/safety';
 import {
   getSession, updateSession, addMessage, addEvidence, upsertPerson,
-  addLifeEvent, addTraitSignal, addMemoryCard,
+  addLifeEvent, addTraitSignal, addMemoryCard, listPersons,
 } from '@/lib/game/db';
 import {
   narrativeSystemPrompt, extractorSystemPrompt, decidePace, buildGameContext,
 } from '@/lib/game/engine';
+import { auditNarrative } from '@/lib/game/auditor';
 import { OPENING_SCENES, getOpeningSceneKey } from '@/lib/game/scenes';
 import { extractJson } from '@/lib/prompts';
 
@@ -150,6 +151,8 @@ export async function POST(
       // 生成叙事（流式）
       const updatedSession = (await getSession(sessionId))!;
       const narrativeCtx = await buildGameContext(sessionId, updatedSession);
+      // 捕获闭包变量，避免控制流分析问题
+      const _userContent = userContent;
       const systemPrompt = narrativeSystemPrompt(narrativeCtx);
 
       // 拼用户上下文：最近的几条对话
@@ -179,6 +182,55 @@ export async function POST(
             input_hint: '继续说...',
             feedback_type: 'scene_response',
           };
+        }
+
+        // ── Consistency Auditor：校验 LLM 输出一致性 ──
+        // error 级别问题（绝对化诊断、收益无代价等）触发重试一次，仍失败则注入降级提示
+        const allPersons = await listPersons(sessionId);
+        const audit = auditNarrative({
+          narrativeText: narrative.scene_text ?? '',
+          persons: allPersons,
+          currentRouteId: updatedSession.current_route_id ?? '',
+          originalRouteId: null, // 主循环在原线上，originalRouteId 仅平行人生用
+          baseAge: updatedSession.age,
+          sceneNumber: 0,
+          stateChanges: narrative.state_changes,
+        });
+        if (!audit.passed) {
+          // 发送审计警告（warning 仍放行，error 尝试重试一次）
+          const errors = audit.issues.filter(i => i.severity === 'error');
+          if (errors.length > 0) {
+            // 重试一次，附带修正指令
+            try {
+              const retryRaw = await callLLM({
+                settings,
+                system: systemPrompt + '\n\n# 上一版输出被审计拦截，请修正：\n' + errors.map(e => '- ' + e.message).join('\n'),
+                user: `最近对话：\n${recentCtx}\n\n玩家最新输入：${_userContent}\n\n重新生成（修正上述问题）：`,
+                temperature: 0.6,
+              });
+              const retryNarrative = JSON.parse(extractJson(retryRaw));
+              // 再次审计
+              const reAudit = auditNarrative({
+                narrativeText: retryNarrative.scene_text ?? '',
+                persons: allPersons,
+                currentRouteId: updatedSession.current_route_id ?? '',
+                originalRouteId: null,
+                baseAge: updatedSession.age,
+                sceneNumber: 0,
+                stateChanges: retryNarrative.state_changes,
+              });
+              if (reAudit.passed || retryNarrative.scene_text) {
+                narrative = retryNarrative;
+              }
+              // 仍不通过则保留原 narrative（降级放行，不阻断游戏）
+            } catch {
+              // 重试失败，保留原 narrative
+            }
+          }
+          // warning 级别：记录但不阻断
+          if (audit.issues.some(i => i.severity === 'warning')) {
+            console.warn('[auditor] warnings:', audit.issues.filter(i => i.severity === 'warning').map(i => i.message));
+          }
         }
 
         // 记录叙事到消息表

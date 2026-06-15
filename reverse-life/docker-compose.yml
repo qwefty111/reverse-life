@@ -1,0 +1,33 @@
+# 《回程》/ 逆转人生 — Docker Compose
+# 用法：docker compose up
+# 然后 http://localhost:3000
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: huicheng-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      # LLM 配置通过 /settings 页面设置，存入 SQLite。
+      # 如需用环境变量预设，取消注释：
+      # - LLM_BASE_URL=https://api.deepseek.com/v1
+      # - LLM_API_KEY=sk-xxx
+      # - LLM_MODEL=deepseek-v4-pro
+    volumes:
+      # 持久化 SQLite 数据（玩家存档、人生碎片、LLM 配置）
+      - app-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  app-data:

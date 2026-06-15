@@ -69,16 +69,17 @@ export async function updateSession(id: string, patch: Partial<GameSession>): Pr
 
 export async function deleteSession(id: string): Promise<void> {
   const db = await getDb();
-  for (const t of ['game_sessions', 'messages', 'evidence_items', 'life_stages',
-    'life_events', 'persons', 'trait_signals', 'memory_cards', 'decision_nodes',
-    'routes', 'route_states', 'story_scenes', 'inferences']) {
-    const col = t === 'route_states' || t === 'story_scenes' ? 'route_id' : 'session_id';
-    if (t === 'route_states' || t === 'story_scenes') {
-      db._raw.run(`DELETE FROM ${t} WHERE route_id IN (SELECT id FROM routes WHERE session_id = ?)`, [id]);
-    } else {
-      db._raw.run(`DELETE FROM ${t} WHERE ${col} = ?`, [id]);
-    }
+  // 顺序重要：先删依赖 routes 的子表，再删 routes，最后删主表
+  // 1. 先删 route_states / story_scenes（依赖 routes）
+  db._raw.run(`DELETE FROM route_states WHERE route_id IN (SELECT id FROM routes WHERE session_id = ?)`, [id]);
+  db._raw.run(`DELETE FROM story_scenes WHERE route_id IN (SELECT id FROM routes WHERE session_id = ?)`, [id]);
+  // 2. 再删其余 session_id 表（含 routes）
+  for (const t of ['messages', 'evidence_items', 'life_stages', 'life_events', 'persons',
+    'trait_signals', 'memory_cards', 'decision_nodes', 'routes', 'inferences']) {
+    db._raw.run(`DELETE FROM ${t} WHERE session_id = ?`, [id]);
   }
+  // 3. 最后删主表
+  db._raw.run(`DELETE FROM game_sessions WHERE id = ?`, [id]);
   db._persist();
 }
 

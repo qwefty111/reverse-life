@@ -29,7 +29,70 @@ export default function GamePage() {
   const [drawerTab, setDrawerTab] = useState<'ticket' | 'map' | 'memories' | 'people'>('ticket');
   const [drawerData, setDrawerData] = useState<any>(null);
   const [streamingText, setStreamingText] = useState('');
+  const [toolBusy, setToolBusy] = useState<string | null>(null);
+  const [toolMsg, setToolMsg] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  async function generateChapters() {
+    if (!session || toolBusy) return;
+    setToolBusy('chapters'); setToolMsg('正在生成人生章节...');
+    try {
+      const r = await fetch(`/api/game/sessions/${session.id}/chapters`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true }),
+      });
+      const d = await r.json();
+      if (r.ok && d.stages) {
+        setToolMsg(`已生成 ${d.stages.length} 个章节`);
+        // 把章节以叙事消息形式注入对话流
+        const chapterText = d.stages.map((s: any, i: number) =>
+          `${i + 1}. ${s.title}${s.start_age ? `（${s.start_age}-${s.end_age ?? '?'}岁）` : ''}`
+        ).join('\n');
+        setMessages(prev => [...prev, {
+          role: 'narrator',
+          content: `列车员递给你一张纸。\n\n"这是根据你说的那些，整理出来的人生章节。"\n\n${chapterText}\n\n你看看，哪一章最不像你？哪一章虽然很短，但很重要？`,
+          inputHint: '告诉列车员你的想法，或者说"继续"',
+          feedbackType: 'scene_response',
+        }]);
+      } else {
+        setToolMsg(d.error || '生成失败');
+      }
+    } catch (e: any) { setToolMsg(`错误：${e.message}`); }
+    setToolBusy(null);
+  }
+
+  async function generateTransferNodes() {
+    if (!session || toolBusy) return;
+    setToolBusy('transfer'); setToolMsg('正在识别换乘站...');
+    try {
+      const r = await fetch(`/api/game/sessions/${session.id}/transfer?action=generate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      const d = await r.json();
+      if (r.ok && d.candidates) {
+        if (d.candidates.length === 0) {
+          setToolMsg('信息不足，继续旅程后再试');
+        } else {
+          setToolMsg(`识别到 ${d.candidates.length} 个换乘站`);
+          const candText = d.candidates.map((c: any, i: number) =>
+            `⇄ ${c.event_title ?? c.original_choice}（${c.event_year ?? '?'}）\n  可能改变：${(c.could_change ?? []).join('、')}\n  可能失去：${(c.could_lose ?? []).join('、')}`
+          ).join('\n\n');
+          setMessages(prev => [...prev, {
+            role: 'narrator',
+            content: `广播响起：\n\n"本次列车即将进入换乘区段。以下站点支持改签。"\n\n${candText}\n\n你想在哪一站换乘？告诉我，或者输入"继续"留在原线。`,
+            choices: d.candidates.map((c: any, i: number) => ({
+              id: `transfer_${c.node_id}`,
+              label: `换乘：${c.event_title ?? c.original_choice}`,
+            })),
+            feedbackType: 'route_change',
+          }]);
+        }
+      } else {
+        setToolMsg(d.error || '识别失败');
+      }
+    } catch (e: any) { setToolMsg(`错误：${e.message}`); }
+    setToolBusy(null);
+  }
 
   // 自动滚到底
   useEffect(() => {
@@ -101,6 +164,42 @@ export default function GamePage() {
   const sendMessage = useCallback(async (content: string, choiceId?: string) => {
     if (!session || busy) return;
     if (!content.trim() && !choiceId) return;
+
+    // 换乘选项拦截：choiceId 以 transfer_ 开头 → 调 transfer execute
+    if (choiceId && choiceId.startsWith('transfer_')) {
+      const nodeId = Number(choiceId.replace('transfer_', ''));
+      setBusy(true);
+      setMessages(prev => [...prev, { role: 'user', content: '[确认换乘]' }]);
+      try {
+        const r = await fetch(`/api/game/sessions/${session.id}/transfer?action=execute`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ node_id: nodeId, change_variables: content || '改变当初的决定' }),
+        });
+        const d = await r.json();
+        if (r.ok && d.scene) {
+          setMessages(prev => [...prev, {
+            role: 'narrator',
+            content: d.scene.scene_text,
+            choices: d.scene.choices,
+            feedbackType: 'route_change',
+          }]);
+          // 刷新 session（换乘次数变了）
+          const sr = await fetch(`/api/game/sessions?id=${session.id}`);
+          const sd = await sr.json();
+          if (sd.session) setSession({
+            id: sd.session.id, nickname: sd.session.nickname,
+            game_state: sd.session.game_state, transfer_count: sd.session.transfer_count,
+            interaction_count: sd.session.interaction_count,
+          });
+        } else {
+          setMessages(prev => [...prev, { role: 'narrator', content: `换乘失败：${d.error ?? '未知错误'}` }]);
+        }
+      } catch (e: any) {
+        setMessages(prev => [...prev, { role: 'narrator', content: `网络错误：${e.message}` }]);
+      }
+      setBusy(false);
+      return;
+    }
 
     setBusy(true);
     setInput('');
@@ -407,6 +506,21 @@ export default function GamePage() {
               )}
             </div>
             <div className="p-4 border-t border-gray-800 space-y-2">
+              <button
+                onClick={generateChapters}
+                disabled={!!toolBusy || session.interaction_count < 5}
+                className="block w-full text-center text-xs px-3 py-2 border border-gray-700 rounded hover:bg-gray-800 disabled:opacity-30"
+              >
+                {toolBusy === 'chapters' ? '生成中...' : '生成人生章节'}
+              </button>
+              <button
+                onClick={generateTransferNodes}
+                disabled={!!toolBusy || session.interaction_count < 8}
+                className="block w-full text-center text-xs px-3 py-2 border border-amber-700/50 text-amber-400/80 rounded hover:bg-amber-950/30 disabled:opacity-30"
+              >
+                {toolBusy === 'transfer' ? '识别中...' : '识别换乘站'}
+              </button>
+              {toolMsg && <p className="text-xs text-gray-500 text-center py-1">{toolMsg}</p>}
               <a
                 href={`/api/game/sessions/${session.id}/export`}
                 className="block text-center text-xs px-3 py-2 border border-gray-700 rounded hover:bg-gray-800"
