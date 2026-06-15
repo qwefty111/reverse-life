@@ -174,6 +174,19 @@ export async function POST(
         let narrative: any;
         try {
           narrative = JSON.parse(extractJson(raw));
+          // 后处理：LLM 偶发把整个 JSON 对象塞进 scene_text 字符串里
+          // 检测并提取内层
+          if (narrative.scene_text && typeof narrative.scene_text === 'string') {
+            const inner = narrative.scene_text.trim();
+            if (inner.startsWith('{') && inner.includes('"scene_text"')) {
+              try {
+                const innerObj = JSON.parse(inner);
+                if (innerObj.scene_text) {
+                  narrative = { ...innerObj, ...narrative, scene_text: innerObj.scene_text };
+                }
+              } catch { /* 不是合法 JSON，保留原样 */ }
+            }
+          }
         } catch {
           // JSON 解析失败：降级为纯文本叙事
           narrative = {
