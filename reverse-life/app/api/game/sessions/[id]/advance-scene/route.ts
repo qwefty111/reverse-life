@@ -4,9 +4,11 @@ import { callLLM } from '@/lib/llm-client';
 import { extractJson } from '@/lib/prompts';
 import {
   getSession, updateSession, listLifeEvents, listScenes, addScene, addMessage, getRoute, listPersons,
+  updateSceneChoice,
 } from '@/lib/game/db';
 import { routeSimulatorPrompt } from '@/lib/game/engine';
 import { auditNarrative } from '@/lib/game/auditor';
+import { fallbackParallelScene } from '@/lib/game/content';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -36,7 +38,6 @@ export async function POST(
   }
 
   const settings = (await getDb()).getSettings();
-  if (!settings) return NextResponse.json({ error: '请先配置 LLM' }, { status: 400 });
 
   const body = await req.json().catch(() => ({}));
   const choiceId: string = body?.choice_id ?? '';
@@ -50,6 +51,7 @@ export async function POST(
   // 更新上一场景的选择记录
   if (scenes.length > 0) {
     const last = scenes[scenes.length - 1];
+    await updateSceneChoice(last.id, choiceLabel || choiceId);
     // 记录玩家选择到消息流
     await addMessage(sessionId, 'user', `[平行人生选择] ${choiceLabel || choiceId}`,
       'parallel_choice', { route_id: session.current_route_id, scene_order: currentOrder });
@@ -92,26 +94,21 @@ export async function POST(
 
   // 生成下一站
   let scene: any = null;
-  try {
-    const raw = await callLLM({
-      settings,
-      system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes),
-      user: `玩家在上一站选择了：${choiceLabel || choiceId}。请推进到第 ${nextOrder} 站。`,
-      temperature: 0.85,
-    });
-    scene = JSON.parse(extractJson(raw));
-  } catch (e: any) {
-    // 降级场景
-    scene = {
-      scene_text: `列车继续向前。窗外的风景在变，你也在这条平行的人生里继续走着。有些东西正在靠近，有些正在远去。`,
-      next_action: 'offer_choices',
-      choices: [
-        { id: 'a', label: '继续往前' },
-        { id: 'b', label: '停下来想想' },
-        { id: 'c', label: '回头看看来时的路' },
-      ],
-      state_changes: {},
-    };
+  if (settings) {
+    try {
+      const raw = await callLLM({
+        settings,
+        system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes),
+        user: `玩家在上一站选择了：${choiceLabel || choiceId}。请推进到第 ${nextOrder} 站。`,
+        temperature: 0.85,
+      });
+      scene = JSON.parse(extractJson(raw));
+    } catch {
+      scene = null;
+    }
+  }
+  if (!scene) {
+    scene = fallbackParallelScene(nextOrder, choiceId);
   }
 
   // ── Consistency Auditor：校验平行人生场景一致性 ──
@@ -131,14 +128,15 @@ export async function POST(
     if (errors.length > 0) {
       // 重试一次，附带修正指令
       try {
+        if (!settings) throw new Error('no llm settings');
         const retryRaw = await callLLM({
-          settings,
-          system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes)
-            + '\n\n# 上一版输出被审计拦截，请修正：\n' + errors.map((e: any) => '- ' + e.message).join('\n'),
-          user: `玩家在上一站选择了：${choiceLabel || choiceId}。请推进到第 ${nextOrder} 站（修正上述问题）。`,
-          temperature: 0.6,
-        });
-        const retryScene = JSON.parse(extractJson(retryRaw));
+            settings,
+            system: routeSimulatorPrompt(changeVar, originalContext, nextOrder, routeState, previousScenes)
+              + '\n\n# 上一版输出被审计拦截，请修正：\n' + errors.map((e: any) => '- ' + e.message).join('\n'),
+            user: `玩家在上一站选择了：${choiceLabel || choiceId}。请推进到第 ${nextOrder} 站（修正上述问题）。`,
+            temperature: 0.6,
+          });
+          const retryScene = JSON.parse(extractJson(retryRaw));
         const reAudit = auditNarrative({
           narrativeText: retryScene.scene_text ?? '',
           persons: allPersons,
@@ -162,7 +160,7 @@ export async function POST(
 
   // 保存场景
   const sceneId = await addScene(session.current_route_id, nextOrder,
-    `parallel_station_${nextOrder}`, scene.scene_text, scene.choices);
+    `parallel_station_${nextOrder}`, scene.scene_text, scene.choices, scene.state_changes);
 
   // 更新会话
   await updateSession(sessionId, {
@@ -170,8 +168,12 @@ export async function POST(
   });
 
   // 记录叙事消息
-  await addMessage(sessionId, 'narrator', scene.scene_text, 'parallel_scene',
-    { route_id: session.current_route_id, scene_order: nextOrder });
+  await addMessage(sessionId, 'narrator', scene.scene_text, 'parallel_scene', {
+    ...scene,
+    route_id: session.current_route_id,
+    scene_order: nextOrder,
+    feedback_type: nextOrder === 3 ? 'butterfly_effect' : 'parallel_scene',
+  });
 
   return NextResponse.json({
     scene: { id: sceneId, scene_order: nextOrder, ...scene },

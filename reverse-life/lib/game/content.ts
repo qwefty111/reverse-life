@@ -1132,7 +1132,7 @@ export const CARRIAGE_OBJECT_SCENES: Record<string, NarrativeAction> = {
   },
 };
 
-export function fallbackParallelScene(order: number): CommercialParallelScene {
+export function fallbackParallelScene(order: number, lastChoice?: string): CommercialParallelScene {
   const scenes: Record<number, CommercialParallelScene> = {
     1: {
       scene_text: `另一趟列车停在站台上。它看起来并没有更明亮，只是车窗上写着"另一种可能"。
@@ -1152,41 +1152,60 @@ export function fallbackParallelScene(order: number): CommercialParallelScene {
       parallel_label: '这是换乘后的虚构推演',
       feedback_type: 'parallel_scene' as any,
     },
-    2: {
-      scene_text: `第二站到来时，你终于看见这条线给出的第一份真实机会。
+    2: (() => {
+      // 第二站根据第一站选择产生不同开头——选择有后果。
+      const introByChoice: Record<string, string> = {
+        ask_help: `你鼓起勇气敲了敲隔壁工位的桌子，问了一个听起来很蠢的问题。对方没有嘲笑你，反而画了一张图。\n\n因为这次求助，你比独自摸索快了很多。两个月后，第二站到来时——`,
+        self_study: `你把每一个不懂的概念拆成小卡片，贴在出租屋的墙上。前三个月几乎没有社交，但基础打得比谁都牢。\n\n第二站到来时——`,
+        hide_uncertainty: `你装作什么都懂，点头、微笑、说"我知道了"。没有人发现你的慌张，但你每晚都在补白天漏掉的东西。\n\n代价是疲惫。第二站到来时——`,
+      };
+      const intro = introByChoice[lastChoice ?? ''] || `第二站到来时——`;
+      return {
+        scene_text: `${intro}
+
+你终于看见这条线给出的第一份真实机会。
 
 它不夸张，也不保证结果。也许是一位老师递来的项目名额，也许是一座新城市里的实习入口，也许只是有人第一次把你当成这个方向的人来看。
 
 这扇门有吸引力，但它要求你立刻付出时间、脸面和笨拙的练习。`,
-      next_action: 'offer_choices',
-      choices: [
-        { id: 'take_opportunity', label: '接住机会，即使会暴露短板' },
-        { id: 'prepare_first', label: '先补最关键的能力，再回应' },
-        { id: 'ask_cost', label: '先问清楚它会占掉什么' },
-      ],
-      state_changes: { career: 'up', relationship: 'flat', economy: 'flat', health: 'flat', self: 'flat' },
-      parallel_label: '这是换乘后的虚构推演',
-      feedback_type: 'parallel_scene' as any,
-    },
-    3: {
-      scene_text: `第三站的人群里，你看见一个原线路里很重要的人。
+        next_action: 'offer_choices',
+        choices: [
+          { id: 'take_opportunity', label: '接住机会，即使会暴露短板' },
+          { id: 'prepare_first', label: '先补最关键的能力，再回应' },
+          { id: 'ask_cost', label: '先问清楚它会占掉什么' },
+        ],
+        state_changes: { career: 'up', relationship: lastChoice === 'ask_help' ? 'up' : 'flat', economy: 'flat', health: 'flat', self: 'flat' },
+        parallel_label: '这是换乘后的虚构推演',
+        feedback_type: 'parallel_scene' as any,
+      };
+    })(),
+    3: (() => {
+      // 第三站根据第二站选择调整蝴蝶效应的力度。
+      const choiceMod = lastChoice === 'take_opportunity'
+        ? '你因为太忙于接住机会，'
+        : lastChoice === 'prepare_first'
+          ? '你因为花了太多时间准备，'
+          : '你因为一直在权衡代价，';
+      return {
+        scene_text: `${choiceMod}直到第三站的人群里，你才猛然看见一个原线路里很重要的人。
 
 你下意识叫出那个熟悉的称呼。对方停了一下，礼貌而陌生地看着你。
 
 "不好意思，我们认识吗？"
 
 你忽然明白，在这条线里，你们没有在原来的公司、学校或城市相遇。那段关系不是消失了，而是从未沿着同一条轨道发生。`,
-      next_action: 'offer_choices',
-      choices: [
-        { id: 'accept_miss', label: '承认这段关系没有发生，先保存原线记忆' },
-        { id: 'reintroduce', label: '试着用新的身份重新认识对方' },
-        { id: 'honor_original', label: '把原线路里的相遇认真记下来' },
-      ],
-      state_changes: { career: 'flat', relationship: 'down', economy: 'flat', health: 'flat', self: 'down' },
-      butterfly_effect: '原线路的重要人物在这条平行线中不再认识你。',
-      parallel_label: '这是换乘后的虚构推演',
-      feedback_type: 'butterfly_effect' as any,
-    },
+        next_action: 'offer_choices',
+        choices: [
+          { id: 'accept_miss', label: '承认这段关系没有发生，先保存原线记忆' },
+          { id: 'reintroduce', label: '试着用新的身份重新认识对方' },
+          { id: 'honor_original', label: '把原线路里的相遇认真记下来' },
+        ],
+        state_changes: { career: 'flat', relationship: 'down', economy: 'flat', health: 'flat', self: 'down' },
+        butterfly_effect: '原线路的重要人物在这条平行线中不再认识你。',
+        parallel_label: '这是换乘后的虚构推演',
+        feedback_type: 'butterfly_effect' as any,
+      };
+    })(),
     4: {
       scene_text: `第四站的站牌比之前清晰。
 
