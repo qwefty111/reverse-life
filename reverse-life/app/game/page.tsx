@@ -20,6 +20,7 @@ interface Message {
   feedbackType?: string;
   streaming?: boolean;
   chapters?: ChapterDraft[];
+  stateChanges?: Record<string, string>;
 }
 
 interface SessionInfo {
@@ -822,6 +823,7 @@ export default function GamePage() {
             choices: narrativeData?.choices,
             inputHint: narrativeData?.input_hint,
             feedbackType: narrativeData?.feedback_type,
+            stateChanges: narrativeData?.state_changes,
           };
         }
         return copy;
@@ -975,6 +977,11 @@ export default function GamePage() {
                 {m.chapters && m.chapters.length > 0 && !isStreaming && (
                   <div className="mt-4">
                     <VisualChapters stages={m.chapters} />
+                  </div>
+                )}
+                {m.stateChanges && !isStreaming && (
+                  <div className="mt-4">
+                    <VisualParallelCompare data={{ stateChanges: m.stateChanges }} />
                   </div>
                 )}
               </div>
