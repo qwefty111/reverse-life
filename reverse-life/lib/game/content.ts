@@ -1196,13 +1196,21 @@ export function maybeRandomTrainEvent(order: number): string | null {
 export function fallbackParallelScene(order: number, lastChoice?: string): CommercialParallelScene {
   const scenes: Record<number, CommercialParallelScene> = {
     1: {
-      scene_text: `另一趟列车停在站台上。它看起来并没有更明亮，只是车窗上写着"另一种可能"。
+      scene_text: `车门在你身后关上。原来的站台开始后退。
 
-你走进去，桌面上放着一张新的证件或日程表。它改变了入口，却没有自动赠送能力。
+列车加速。窗外的灯光拉成一条条线，然后全部消失。你在隧道里。
 
-第一站的广播响起：
+这不是你来的那条线。广播换了一个声音，比之前年轻，也比之前不确定。
 
-"改变后的第一个月。请确认你当时真正带上车的东西。"`,
+"本次列车开往：另一种可能。全程不返回原站。请确认你带上了当时真正拥有的东西——不是现在的经验，是那一年你口袋里的全部。"
+
+列车冲出隧道。光变了。
+
+你坐的车厢和之前很像，但桌上放着一张新的证件。上面的照片是你，但穿着你从没穿过的衣服。
+
+第一站到了。广播说：
+
+"改变后的第一个月。"`,
       next_action: 'offer_choices',
       choices: [
         { id: 'ask_help', label: '承认陌生，先找一个人求助' },
