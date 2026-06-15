@@ -43,14 +43,16 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 - ✅ 节奏硬规则根据 paceDecision 正确生成
 - ✅ 输出 schema（严格 JSON）和无诊断约束在 prompt 中
 
-**注意**：以上验证用接近真实的 mock GameContext。真实 LLM 下的激活效果（LLM 是否真正利用这些上下文）、首字延迟、JSON 失败率仍需接 provider key 后验证。
+**注意**：以上验证用接近真实的 mock GameContext。真实 LLM 下的激活效果已在 DeepSeek 上验证（见 MODEL_SPEED_REPORT.md）。
 
 ## 四、已知限制
 
-### L0：阻断真实 LLM 验证
-- 无真实 provider key：prompt 栈/WorldInfo 运行时效果全部未验证。
-- 无并发压测：100 并发稳定性未知。
-- 无成本统计：每局 token 成本未知。
+### L0：真实 LLM 路径（已部分验证，残留项）
+- ✅ 叙事质量：DeepSeek 生成高度个性化、文学性强的叙事（工厂/工装/妈妈削苹果等细节呼应玩家输入）。
+- ✅ JSON 解析：0/2 失败率。
+- ✅ prompt 栈实际效果：WorldInfo + instruction_boundary + editorial_tone 确实在驱动 LLM 输出。
+- ❌ 首字延迟超标：4824ms / 4553ms，目标 ≤ 3000ms。根因是非流式 JSON 调用，改为流式可改善。
+- 未覆盖：并发压测、成本统计、repair 率、章节/换乘/平行的 LLM 路径。详见 MODEL_SPEED_REPORT.md。
 
 ### L1：影响体验完整度
 - 换乘调查草稿存 localStorage：换设备/清缓存不保证恢复。
