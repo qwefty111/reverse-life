@@ -175,11 +175,134 @@
 5. **P2：开场精简**——从 9 步减到 5 步
 6. **P2：全景图**——3 条路线全走完后的总览
 
-## 11. 验收标准
+## 11. 人生路线卡数据模型
+
+借鉴 SillyTavern 角色卡结构，每条平行路线是一张可定义、可组合的"人生路线卡"。
+
+### 路线卡字段（对应角色卡）
+
+| 路线卡字段 | 角色卡对应 | 内容 | 示例（职业如果） |
+|---|---|---|---|
+| **id** | name | 路线唯一标识 | `route.career_pivot` |
+| **title** | — | 路线标题 | "如果当初选了另一条职业道路" |
+| **description** | description | 这条路线的世界设定（200-400字自由文本） | "你没有去工厂，而是在22岁那年借钱开了一家小店..." |
+| **tension** | personality | 核心张力（关键词摘要，给 LLM 快速参考） | "能力重建 vs 身份认同；务实；具体的日常挣扎" |
+| **scenario** | scenario | 起始情境 | "你站在一家还在装修的店铺里，手里拿着营业执照..." |
+| **first_scene** | first_mes | 进入路线的第一幕叙事 | 穿越隧道后的第一个场景 |
+| **narrative_style** | mes_example | 叙事风格示例（教 LLM 怎么写这条路线） | 2-3 段示例叙事，展示语气/节奏/视角 |
+| **endings** | alternate_greetings | 多个结局定义（每个是一个结构化结局卡） | 见下方结局卡 |
+| **creator_notes** | creator_notes | 给运营看的（不给 LLM） | "这条路线适合有职业转折经历的玩家" |
+| **tags** | tags | 分类标签 | `["career", "pivot", "risk"]` |
+
+### 路线卡绑定的世界书（character_book）
+
+每条路线有一个专属世界书，定义这条"如果"人生里的持久设定：
+
+- **常驻条目（constant）**：这条路线的原线人物状态（"小苏在这条线里是你的合伙人，不是女朋友"）
+- **关键词条目**：玩家说到特定关键词时注入设定（"工厂"→注入"你从未去过工厂，你的手是干净的"）
+- **地点条目**：这条路线特有的地点（"你的店铺"/"批发市场"/"深夜的账本"）
+- **道具条目**：这条路线特有的关键物件（"营业执照"/"第一笔亏损的账单"）
+
+### 结局卡结构
+
+每个结局是一个结构化卡片：
+
+```typescript
+interface RouteEnding {
+  id: string;                    // 'ending.early_success'
+  title: string;                 // '早抵达'
+  condition: string;             // 触发条件描述（用于决策树路由）
+  scene_text: string;            // 结局叙事
+  gains: string[];               // ['更早的经济独立', '一种实干者的自信']
+  costs: string[];               // ['错过了深度学习', '和旧朋友彻底断了联系']
+  open_question: string;         // '你有时候会想，如果当时没那么着急，会不会走得更远？'
+  key_moments: string[];         // 3-5 个关键时刻的回顾画面
+}
+```
+
+### 决策点结构
+
+每个决策点不是固定文本，而是基于路线卡的世界书和叙事风格动态生成：
+
+```typescript
+interface DecisionPoint {
+  id: string;                    // 'dp.career.1'
+  order: number;                 // 在路线中的序号
+  prompt_context: string;        // 给 LLM 的上下文提示（结合路线 description + 累积状态）
+  choices: Choice[];             // 2-3 个选择，每个指向不同分支
+  branches: Record<string, string>; // choiceId → 下一个决策点 id 或结局 id
+}
+```
+
+### 路线卡示例（职业如果）
+
+```typescript
+const careerRoute: LifeRouteCard = {
+  id: 'route.career_pivot',
+  title: '如果当初选了另一条职业道路',
+  description: `你没有去工厂。22岁那年，你借了舅舅的三万块钱，在老城区的街角租下一个铺面。
+你想卖自己做的手工皮具——这在当时看起来不是一个靠谱的选择。家人觉得你疯了。
+但你的手一直在动，一直在做，停不下来。`,
+  tension: '能力重建 vs 身份认同；务实；具体的日常挣扎；手艺人的骄傲和不安',
+  scenario: '你站在还在装修的店铺里。营业执照钉在墙上，有点歪。',
+  first_scene: '穿越隧道后的第一幕（复用沉浸过渡场景）',
+  narrative_style: `示例：你蹲在地上整理工具的时候，门铃响了。进来的是你妈，她没说话，只是把一袋水果放在柜台上，然后看了看墙上的营业执照，叹了口气。`,
+  world_book: {
+    constant_entries: [
+      { keys: [], content: '原线人物状态：小苏在这条线里是你的老顾客，不是女朋友。' },
+      { keys: [], content: '你从未去过工厂，你的手是干净的，但有茧——来自皮具而不是机械。' },
+    ],
+    keyword_entries: [
+      { keys: ['工厂', '机械'], content: '在你的记忆里，工厂只是一个你没有去过的选项。' },
+      { keys: ['舅舅', '借钱'], content: '舅舅借你的三万块还没还清，这是你心里的一个结。' },
+    ],
+  },
+  decision_points: [
+    {
+      id: 'dp.career.1',
+      order: 1,
+      choices: [
+        { id: 'stick_to_craft', label: '坚持只做高端手工皮具' },
+        { id: 'mass_produce', label: '开始批量生产，走量' },
+        { id: 'find_partner', label: '找一个合伙人分担经营' },
+      ],
+      branches: {
+        stick_to_craft: 'dp.career.2a',
+        mass_produce: 'dp.career.2b',
+        find_partner: 'dp.career.2c',
+      },
+    },
+    // ... 更多决策点
+  ],
+  endings: [
+    {
+      id: 'ending.career.craft_master',
+      title: '手艺人',
+      gains: ['一种别人拿不走的本事', '安定的自我认同'],
+      costs: ['前三年几乎没有社交', '经济一直紧张'],
+      open_question: '你的手一直在动。这是你当初想要的吗？',
+    },
+    // ... 更多结局
+  ],
+};
+```
+
+## 12. 实现优先级（更新）
+
+1. **P0：LifeRouteCard 数据模型**——定义路线卡/决策点/结局卡的 TypeScript 类型
+2. **P0：3 条路线卡内容**——编写职业/关系/自我三条路线的完整内容（description/world_book/decision_points/endings）
+3. **P0：决策树引擎**——advance-scene 改为遍历决策树，根据 choiceId 路由到下一节点或结局
+4. **P1：换乘大厅**——走完一条路线后回到大厅选下一条
+5. **P1：结局回顾 UI**——显示结局的 gains/costs/key_moments
+6. **P2：开场精简**——从 9 步减到 5 步
+7. **P2：全景图**——3 条路线全走完后的总览
+
+## 13. 验收标准（更新）
 
 - 玩家可以在 3 条路线中任选一条进入推演
-- 每条路线有至少 3 个决策点，不同选择导向不同分支
-- 每条路线有至少 3 个不同的结局
+- 每条路线卡有至少 3 个决策点，不同选择导向不同分支
+- 每条路线卡有至少 3 个不同的结局，每个结局有明确的 gains/costs/open_question
+- 路线卡的世界书在推演中被实际使用（LLM 或 fallback 路径引用路线设定）
 - 走完一个结局后可以回到分叉点重试
 - 走完一条路线后可以换另一条
 - 同一条路线玩两次，因为选择不同，看到的叙事不同
