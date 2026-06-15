@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import { VisualTicket, VisualRouteMap, VisualChapters, VisualParallelCompare } from './visuals';
 import {
   TRANSFER_INVESTIGATION_STEPS,
   normalizeChapterSupplement,
@@ -18,6 +19,7 @@ interface Message {
   inputHint?: string;
   feedbackType?: string;
   streaming?: boolean;
+  chapters?: ChapterDraft[];
 }
 
 interface SessionInfo {
@@ -172,9 +174,10 @@ export default function GamePage() {
         const chapterText = formatChapterDraft(d.stages);
         setMessages(prev => [...prev, {
           role: 'narrator',
-          content: `列车员递给你一张纸。\n\n"${supplement ? '我把你刚补充的那一页也夹进去了。' : '这是根据你说的那些，整理出来的人生章节。'}"\n\n${chapterText}\n\n你看看，哪一章最不像你？哪一章虽然很短，但很重要？`,
+          content: `列车员递给你一张纸。\n\n"${supplement ? '我把你刚补充的那一页也夹进去了。' : '这是根据你说的那些，整理出来的人生章节。'}"\n\n你看看，哪一章最不像你？哪一章虽然很短，但很重要？`,
           choices: CHAPTER_REVIEW_CHOICES,
           feedbackType: 'scene_response',
+          chapters: d.stages,
         }]);
       } else {
         setToolMsg(d.error ? `章节草稿暂时没能排好：${d.error}` : '章节草稿暂时没能排好，等车厢信号恢复后再试。');
@@ -969,6 +972,11 @@ export default function GamePage() {
                     ♦ 一个人物出现了
                   </div>
                 )}
+                {m.chapters && m.chapters.length > 0 && !isStreaming && (
+                  <div className="mt-4">
+                    <VisualChapters stages={m.chapters} />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1040,26 +1048,10 @@ export default function GamePage() {
               {!drawerData && <p className="text-gray-500">正在翻开车票...</p>}
               {drawerData?.error && <p className="text-red-400">{drawerData.error}</p>}
               {drawerTab === 'ticket' && drawerData && (
-                <div className="space-y-2 font-mono text-xs">
-                  <div>乘客：<span className="text-gray-300">{drawerData.nickname ?? '匿名'}</span></div>
-                  <div>年龄：<span className="text-gray-300">{drawerData.age ?? '?'}</span></div>
-                  <div>城市：<span className="text-gray-300">{drawerData.current_city ?? '?'}</span></div>
-                  <div>换乘：<span className="text-gray-300">{drawerData.transfer_count}</span></div>
-                  <div>互动：<span className="text-gray-300">{drawerData.interaction_count}</span></div>
-                </div>
+                <VisualTicket data={drawerData} />
               )}
               {drawerTab === 'map' && drawerData && (
-                <div className="space-y-1.5">
-                  {(drawerData.nodes ?? []).map((n: any, i: number) => (
-                    <div key={i} className="text-xs">
-                      <span className="text-gray-500">{n.year ?? '?'} </span>
-                      <span className={n.type === 'transfer' ? 'text-amber-400' : n.type === 'confirmed' ? 'text-gray-300' : 'text-gray-600'}>
-                        {n.type === 'transfer' ? '⇄' : n.type === 'confirmed' ? '◆' : '◇'} {n.title}
-                      </span>
-                    </div>
-                  ))}
-                  {(drawerData.nodes ?? []).length === 0 && <p className="text-gray-600 text-xs">尚无已识别的节点</p>}
-                </div>
+                <VisualRouteMap nodes={drawerData.nodes ?? []} />
               )}
               {drawerTab === 'memories' && drawerData && (
                 <div className="space-y-2">

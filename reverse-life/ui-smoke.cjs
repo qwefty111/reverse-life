@@ -70,7 +70,12 @@ async function removeDirWithRetry(dir) {
       fs.rmSync(dir, { recursive: true, force: true });
       return;
     } catch (e) {
-      if (i === 9) throw e;
+      if (i === 9) {
+        // Windows 上 Edge 进程 kill 后可能仍锁住 user-data-dir。
+        // 清理失败不应导致 ui-smoke 退出码非 0（主流程已通过）。
+        console.log(`  (临时目录清理跳过：${path.basename(dir)})`);
+        return;
+      }
       await sleep(200);
     }
   }
@@ -284,7 +289,7 @@ async function assertNoHorizontalOverflow(cdp) {
 }
 
 async function main() {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'huicheng-ui-'));
+  const profile = fs.mkdtempSync(path.join(process.cwd(), '.runtime', 'ui-smoke-'));
   const browser = spawn(browserPath(), [
     '--headless=new',
     '--disable-gpu',
@@ -310,6 +315,10 @@ async function main() {
       deviceScaleFactor: 2,
       mobile: true,
     });
+    // 先导航一次清掉 localStorage 残留（避免恢复旧 session 导致开场不显示）
+    await cdp.send('Page.navigate', { url: BASE });
+    await sleep(500);
+    await evalInPage(cdp, 'localStorage.clear()');
     await cdp.send('Page.navigate', { url: BASE });
 
     // 开场物件探索：先看一个物件，再开始正式旅程
