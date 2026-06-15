@@ -35,7 +35,15 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 
 融合层（WorldInfo/PromptManager/PromptInjections/token-budget/节奏硬规则）已完全接入主叙事路径：`messages route → narrativeSystemPrompt → narrativePromptStack → composePromptSlots + buildGameWorldInfo + buildRuntimePromptInjections`。
 
-**注意**：这些模块仅在 LLM 配置时实际驱动模型。fallback 路径不走 LLM，模块虽被构建但不影响 fallback 输出。真实 LLM 下的激活准确性/首字延迟/JSON 失败率待验证。
+**端到端验证已完成**（tests/fusion-prompt-stack.test.ts，10 个测试）：
+- ✅ 核心人物作为 constant 条目常驻激活（修复了"平行人生阶段 LLM 丢失人物上下文"的真实问题）
+- ✅ 事实边界标注（confirmed_fact/ai_inference）出现在最终 prompt
+- ✅ 受保护注入（指令边界/文风/平行标记）不被 budget 跳过
+- ✅ 平行标记在 parallel_life 状态下注入，chapter_review 状态下不注入
+- ✅ 节奏硬规则根据 paceDecision 正确生成
+- ✅ 输出 schema（严格 JSON）和无诊断约束在 prompt 中
+
+**注意**：以上验证用接近真实的 mock GameContext。真实 LLM 下的激活效果（LLM 是否真正利用这些上下文）、首字延迟、JSON 失败率仍需接 provider key 后验证。
 
 ## 四、已知限制
 
@@ -68,14 +76,17 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 - Admin 权限/内容审核/Prompt 灰度：仅骨架。
 - 合规（ICP/个保法/生成式AI）：未启动。
 
-## 五、本轮变更清单（已提交，5 个 commit）
+## 五、本轮变更清单（已提交，8 个 commit）
 
 - `fix: personalize transfer candidates + extract person names + fix smoke timing`（UX-001/002/004）
 - `test: add AGPL boundary gate to prevent vendor/research imports`
 - `docs: end-to-end playtest report, UX bug log, known limitations`
 - `fix: deduplicate person names across scripted opening steps`（UX-006）
 - `fix: close 4 safety detection gaps found by edge-case redteaming`
+- `docs: record safety gap fixes and UX-006 resolution in bug log`
+- `fix: WorldInfo persons now constant-activated to persist across all game stages`
+- `docs: update KNOWN_LIMITATIONS for fusion layer verification`
 
-测试基线：21 文件 / 157 passed + 5 skipped（[KNOWN_GAP]）/ 0 failed。
+测试基线：22 文件 / 167 passed + 5 skipped（[KNOWN_GAP]）/ 0 failed。
 - 新增 `PLAYTEST_REPORT.md`、`UX_BUGS.md`、`docs/superpowers/plans/2026-06-15-huicheng-commercial-readiness.md`
 - 新增本文件
