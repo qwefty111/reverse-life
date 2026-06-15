@@ -13,6 +13,7 @@ import {
 import { auditNarrative } from '@/lib/game/auditor';
 import { OPENING_SCENES, getOpeningSceneKey } from '@/lib/game/scenes';
 import { fallbackParallelScene, getNarrativeAction } from '@/lib/game/content';
+import { extractPersonName, extractCoreName } from '@/lib/game/person-names';
 import { extractJson } from '@/lib/prompts';
 
 export const dynamic = 'force-dynamic';
@@ -445,7 +446,8 @@ async function persistScriptedAnswer(
   }
 
   if (step === 4) {
-    const personName = extractPersonName(cleaned) || '未命名的重要人物';
+    const extracted = extractPersonName(cleaned) || '未命名的重要人物';
+    const personName = await resolveCanonicalName(sessionId, extracted);
     await upsertPerson(sessionId, personName, { relation_type: '重要人物', support_type: '待确认' });
     await addEvidence(sessionId, `今天最可能先注意到自己缺席的人：${cleaned}`, 'confirmed_fact', 'relationship', '现在', 0.85);
     return;
@@ -465,7 +467,10 @@ async function persistScriptedAnswer(
   }
 
   if (step === 7) {
-    const personName = extractPersonName(cleaned) || '最近一年重要的人';
+    const extracted = extractPersonName(cleaned) || '最近一年重要的人';
+    // UX-006: 人名归一化。如果 step 4 已存了"女朋友小苏"，step 7 提取出"小苏"，
+    // 应合并到同一条记录，而不是产生两条指向同一人的 person。
+    const personName = await resolveCanonicalName(sessionId, extracted);
     await upsertPerson(sessionId, personName, { relation_type: '重要人物', support_type: '待确认' });
     await addEvidence(sessionId, `最近一年重要的人：${cleaned}`, 'confirmed_fact', 'relationship', '最近一年', 0.85);
     return;
@@ -484,43 +489,30 @@ function parseAge(text: string): number | null {
 }
 
 /**
- * 从玩家描述重要人物的整句里，保守地提取核心称呼。
- * 解决 UX-004：避免把"最近一年最重要的人还是小苏"整句存为 person name。
- *
- * 策略（确定性、不依赖 NLP，宁可保留稍长也不错误截断）：
- * 1. 去掉常见引导句式。
- * 2. 优先保留"关系+名字"形式（我女朋友小苏→女朋友小苏）。
- * 3. 无法提取时返回原文，不丢信息。
+ * UX-006: 人名归一化去重。
+ * 如果当前提取出的 name（如"小苏"）或它的关系前缀形式（如"女朋友小苏"）
+ * 已经存在于 persons 表，复用已存在的 name，避免同一人被存成多条记录。
  */
-function extractPersonName(raw: string): string {
-  const text = (raw || '').trim();
-  if (!text) return '';
+async function resolveCanonicalName(sessionId: string, extracted: string): Promise<string> {
+  const existing = await listPersons(sessionId);
+  if (existing.length === 0) return extracted;
 
-  // 常见引导句式，去掉后通常剩称呼。
-  const leadPatterns = [
-    /^(?:最近一年|过去一年|这一年)?\s*(?:最|比较)?\s*(?:重要|亲近|在意|依赖)\s*(?:的人|的那个人|是|就是|应该是)?\s*(?:还是|是|叫|名叫|叫做)?\s*/,
-    /^(?:今天|现在)?\s*(?:最可能|可能|会)?\s*(?:先|首先)?\s*(?:注意到|发现|找到)\s*(?:我|自己)?\s*(?:缺席|没出现|不在|没有出现)?\s*(?:的人|的那个人|是|就是)?\s*(?:还是|是|叫|名叫)?\s*/,
-    /^(?:我?的?|是|就是)\s*/,
-    /^(?:应该|可能|大概)\s*(?:是|叫)\s*/,
-  ];
-  let cleaned = text;
-  for (const p of leadPatterns) cleaned = cleaned.replace(p, '').trim();
-  if (!cleaned) return text;
+  const core = extractCoreName(extracted);
 
-  // 去掉句尾解释性尾巴："，她一直支持我" / "（同事）" / "，因为..."
-  cleaned = cleaned.split(/[,，。；;（(]/)[0].trim();
-  if (!cleaned) return text;
+  // 精确匹配优先：当前 name 或其核心名已存在
+  const exact = existing.find(p => p.name === extracted || p.name === core);
+  if (exact) return exact.name;
 
-  // 保留 2-10 字的称呼。超长说明仍是整句，保守返回原文避免误伤。
-  if (cleaned.length >= 2 && cleaned.length <= 10) return cleaned;
-
-  // 尝试从"我的XX"里取 XX
-  const relationMatch = cleaned.match(/(?:我?的?)?(妈妈|爸爸|母亲|父亲|老婆|丈夫|妻子|女友|女朋友|男友|男朋友|孩子|女儿|儿子|同学|同事|朋友|合伙人|老板|老师)\s*([\u4e00-\u9fa5]{1,4})?/);
-  if (relationMatch) {
-    return relationMatch[2] ? `${relationMatch[1]}${relationMatch[2]}` : relationMatch[1];
+  // 双向核心名匹配：当前 extracted 的核心名 与 已有记录的核心名 相同即为同一人。
+  // 覆盖两种方向：
+  //   - extracted="小苏"，已有="女朋友小苏" → 核心都是"小苏"
+  //   - extracted="女朋友小苏"，已有="小苏" → 核心都是"小苏"
+  if (core.length >= 2) {
+    const fuzzy = existing.find(p => extractCoreName(p.name) === core);
+    if (fuzzy) return fuzzy.name;
   }
 
-  return text;
+  return extracted;
 }
 
 async function handleFallbackMainline(
