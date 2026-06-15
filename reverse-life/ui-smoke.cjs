@@ -312,7 +312,12 @@ async function main() {
     });
     await cdp.send('Page.navigate', { url: BASE });
 
-    await waitForText(cdp, '这趟旅程中');
+    // 开场物件探索：先看一个物件，再开始正式旅程
+    await waitForText(cdp, '你想先做什么');
+    await clickText(cdp, '掏出口袋里的车票看看');
+    await waitForText(cdp, '本票由乘客自行填写');
+    await clickText(cdp, '看够了，开始旅程');
+    await waitForText(cdp, '先从你是谁开始吧');
     await typeAndSend(cdp, '林晚');
     await waitForText(cdp, '你今年多大');
     await typeAndSend(cdp, '32岁');

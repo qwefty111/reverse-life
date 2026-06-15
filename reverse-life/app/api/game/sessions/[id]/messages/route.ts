@@ -12,7 +12,7 @@ import {
 } from '@/lib/game/engine';
 import { auditNarrative } from '@/lib/game/auditor';
 import { OPENING_SCENES, getOpeningSceneKey } from '@/lib/game/scenes';
-import { fallbackParallelScene, getNarrativeAction } from '@/lib/game/content';
+import { fallbackParallelScene, getNarrativeAction, CARRIAGE_OBJECT_SCENES } from '@/lib/game/content';
 import { extractPersonName, extractCoreName } from '@/lib/game/person-names';
 import { extractJson } from '@/lib/prompts';
 
@@ -82,7 +82,20 @@ export async function POST(
   await addMessage(sessionId, 'user', userContent);
 
   if (shouldHandleScriptedOpening(session)) {
-    return handleScriptedOpening(sessionId, session, userContent, choiceId);
+    // 开场物件探索：awakening 阶段玩家可以选择查看车厢物件。
+    // 这是打破"醒来即被问"问卷结构的第一步——玩家先主动探索环境。
+    if (session.game_state === 'awakening' && choiceId && CARRIAGE_OBJECT_SCENES[choiceId]) {
+      const objectScene = CARRIAGE_OBJECT_SCENES[choiceId];
+      await addMessage(sessionId, 'narrator', objectScene.scene_text, objectScene.next_action, objectScene);
+      return streamNarrative(objectScene.scene_text, {
+        next_action: objectScene.next_action,
+        choices: objectScene.choices,
+        feedback_type: objectScene.feedback_type,
+      });
+    }
+    // skip_explore 或直接文本输入：进入正式的 scripted opening（从称呼采集开始）。
+    // 如果是 skip_explore choice，清空 choiceId 避免它被当成称呼存入。
+    return handleScriptedOpening(sessionId, session, userContent, choiceId === 'skip_explore' ? undefined : choiceId);
   }
 
   const settings = (await getDb()).getSettings();

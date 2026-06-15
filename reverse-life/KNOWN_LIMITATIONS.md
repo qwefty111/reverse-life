@@ -53,6 +53,7 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 - ✅ prompt 栈实际效果：WorldInfo + instruction_boundary + editorial_tone 确实在驱动 LLM 输出。
 - ❌ 首字延迟超标：4824ms / 4553ms，目标 ≤ 3000ms。根因是非流式 JSON 调用，改为流式可改善。
 - 未覆盖：并发压测、成本统计、repair 率、章节/换乘/平行的 LLM 路径。详见 MODEL_SPEED_REPORT.md。
+- LLM 模式下 ui-smoke 需适配：LLM 生成的来时路线场景是动态的（如"老街/包子铺/二十三岁"），ui-smoke 的固定文案断言（waitForText）仅适用于 fallback 路径。LLM 模式下需改为宽松断言（等待任意 choice 出现即点击）。
 
 ### L1：影响体验完整度
 - 换乘调查草稿存 localStorage：换设备/清缓存不保证恢复。

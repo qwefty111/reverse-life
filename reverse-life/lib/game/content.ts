@@ -306,17 +306,26 @@ export const CORE_CONTENT_NODES: ContentNode[] = [
 
 车厢里很安静。窗外没有风景，玻璃只映出你的脸。
 
-灯一盏一盏亮起来。你看见：口袋里露出一张车票的边角；小桌板上的手机暗着屏幕；头顶的行李架敞开着；对面的座位是空的，桌面留着一个还有余温的纸杯。
+灯一盏一盏亮起来。你看见这节车厢里有几样东西：
 
-你掏出车票。出发地被水汽模糊，终点的位置是一片空白。乘客姓名一栏，还没有填写。
+口袋里露出一张车票的边角。
+小桌板上的手机暗着屏幕，偶尔亮一下。
+头顶的行李架敞开着一个箱子。
+对面的座位是空的，桌面留着一个还有余温的纸杯。
 
-广播轻声响起，不像催促，更像提醒：
+广播轻声响起，不像催促，更像邀请：
 
-"这趟列车的车票需要由乘客自己填写。先从你是谁开始吧。"
+"列车即将进入第一段旅程。在看清楚要去哪里之前，你可以先看看周围。"
 
-你想怎么称呼自己？`,
-      next_action: 'ask',
-      input_hint: '想叫什么都可以，也可以用化名',
+你想先做什么？`,
+      next_action: 'offer_choices',
+      choices: [
+        { id: 'look_ticket', label: '掏出口袋里的车票看看' },
+        { id: 'look_phone', label: '点亮桌上那部手机' },
+        { id: 'look_luggage', label: '伸手够一下行李架的箱子' },
+        { id: 'look_seat', label: '看看对面那个空座位' },
+        { id: 'skip_explore', label: '不看了，直接开始' },
+      ],
       feedback_type: 'scene_response',
     },
   },
@@ -1027,6 +1036,101 @@ export function getNarrativeAction(id: string): NarrativeAction {
 export function getOpeningNarrative(sceneKey: string): NarrativeAction {
   return getNarrativeAction(OPENING_SCENE_NODE_IDS[sceneKey] ?? OPENING_SCENE_NODE_IDS.awakening);
 }
+
+/**
+ * 开场物件探索：玩家在 awakening 阶段可以选择查看车厢里的物件。
+ * 每个物件的描述给玩家一点环境信息，但不强制采集字段——
+ * 真正的字段采集仍发生在后续的 scripted opening 步骤里。
+ * 这打破了原"醒来即被问称呼"的问卷结构，让玩家第一个动作是主动探索。
+ */
+export const CARRIAGE_OBJECT_SCENES: Record<string, NarrativeAction> = {
+  look_ticket: {
+    scene_text: `你掏出车票。纸张有些受潮，边角卷起。
+
+出发地那一栏被水汽糊成了一团，看不清。终点是空白的。
+
+只有"乘客姓名"一栏留着一条横线，等你填写。
+
+车票背面有一行小字："本票由乘客自行填写，列车员不代笔。"
+
+你把车票放回口袋。`,
+    next_action: 'offer_choices',
+    choices: [
+      { id: 'look_phone', label: '看看桌上那部手机' },
+      { id: 'look_luggage', label: '够一下行李架的箱子' },
+      { id: 'look_seat', label: '看看对面那个空座位' },
+      { id: 'skip_explore', label: '看够了，开始旅程' },
+    ],
+    feedback_type: 'scene_response',
+  },
+  look_phone: {
+    scene_text: `你按下手机电源键。屏幕亮了一瞬。
+
+锁屏上有一条未读消息的预览，只看到几个字："……你今天没来，没事吧？"
+
+发送者的名字看不清。日历显示今天有一项安排，标题被截断了。
+
+屏幕又暗下去。你来不及解锁。
+
+但你知道了：有人在你缺席时找过你。`,
+    next_action: 'offer_choices',
+    choices: [
+      { id: 'look_ticket', label: '看看那张车票' },
+      { id: 'look_luggage', label: '够一下行李架的箱子' },
+      { id: 'look_seat', label: '看看对面那个空座位' },
+      { id: 'skip_explore', label: '看够了，开始旅程' },
+    ],
+    feedback_type: 'scene_response',
+  },
+  look_luggage: {
+    scene_text: `你站起来，够向行李架敞开的箱子。
+
+箱子里没有衣服，只有几张行李牌，上面写着不同的词语："工作""家庭""钱""一段关系"。
+
+它们好像不是装进行李的，而是你一路带着的重量。
+
+你把箱子合上，坐回座位。`,
+    next_action: 'offer_choices',
+    choices: [
+      { id: 'look_ticket', label: '看看那张车票' },
+      { id: 'look_phone', label: '看看桌上那部手机' },
+      { id: 'look_seat', label: '看看对面那个空座位' },
+      { id: 'skip_explore', label: '看够了，开始旅程' },
+    ],
+    feedback_type: 'scene_response',
+  },
+  look_seat: {
+    scene_text: `你望向对面的空座位。
+
+桌面上放着一个纸杯，杯口还残着一点温度。杯壁上有一个淡淡的唇印。
+
+不久前有人坐在那里。现在那张椅子是空的，只有纸杯证明对方存在过。
+
+广播轻声说："同行者会在合适的时候出现。"
+
+你收回目光。`,
+    next_action: 'offer_choices',
+    choices: [
+      { id: 'look_ticket', label: '看看那张车票' },
+      { id: 'look_phone', label: '看看桌上那部手机' },
+      { id: 'look_luggage', label: '够一下行李架的箱子' },
+      { id: 'skip_explore', label: '看够了，开始旅程' },
+    ],
+    feedback_type: 'scene_response',
+  },
+  skip_explore: {
+    scene_text: `广播的声音温和下来：
+
+"看够了也没关系。这趟列车的车票需要由乘客自己填写——先从你是谁开始吧。"
+
+你拿出车票，看向那条空白的横线。
+
+这趟旅程中，你想怎么称呼自己？`,
+    next_action: 'ask',
+    input_hint: '想叫什么都可以，也可以用化名',
+    feedback_type: 'scene_response',
+  },
+};
 
 export function fallbackParallelScene(order: number): CommercialParallelScene {
   const scenes: Record<number, CommercialParallelScene> = {
