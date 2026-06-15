@@ -25,12 +25,17 @@
 
 ### UX-004-fixed: persistScriptedAnswer 把玩家整句存为 person name
 
-- 状态：**已修复（核心）；人名归一化去重为残留 P2**
+- 状态：**已修复**
 - 现象：step 4/7 把玩家整句（"最近一年最重要的人还是小苏"）直接存为 person.name，导致换乘候选 could_lose 出现整句。
-- 根因：`persistScriptedAnswer` step 4/7 用 `cleaned`（玩家原话）调 `upsertPerson`，没提取核心称呼。
-- 修复：新增 `extractPersonName()` 函数，用确定性规则去掉引导句式（"最近一年最重要的人是""今天最可能先注意到我缺席的"等），保留 2-10 字核心称呼；无法提取时保留原文。
-- 证据（修复后）：step 4 "我女朋友小苏"→"女朋友小苏"；step 7 "最近一年最重要的人还是小苏"→"小苏"。
-- 残留 P2：同一人物在不同 step 被提取成不同 name（"女朋友小苏" vs "小苏"），换乘候选出现两条。需人名归一化（判断两者同人），暂列为打磨项。
+- 修复：新增 `extractPersonName()` 函数（已抽取到 `lib/game/person-names.ts`），用确定性规则去掉引导句式，保留 2-10 字核心称呼。10 个回归测试。
+
+### UX-006-fixed: 同一人物跨 step 提取出不同 name
+
+- 状态：**已修复**
+- 现象：step 4 "我女朋友小苏"→"女朋友小苏"，step 7 "最近一年最重要的人还是小苏"→"小苏"，同一人存成两条。
+- 修复：新增 `resolveCanonicalName()` 做双向核心名匹配。`extractCoreName("女朋友小苏")` = "小苏"，与 step 7 的"小苏"匹配后复用已存 name。
+- 证据（修复前）：persons 表 3 条（女朋友小苏, 小苏, 妈妈）
+- 证据（修复后）：persons 表 2 条（女朋友小苏, 妈妈）
 
 ## P2 Polish
 

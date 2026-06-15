@@ -51,8 +51,16 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 
 ### L2：打磨项
 - UX-003：换乘执行缺 change_variables 时裸 400，无引导文案。
-- UX-006：同一人物跨 step 提取出不同 name（"女朋友小苏" vs "小苏"），需人名归一化去重。
+- UX-006：已修复（人名归一化去重）。
 - 流式等待：真实 LLM 首字慢时，input 不渲染期间的前端 status 文案覆盖度待验证。
+
+### L2：安全检测已知盲区（启发式限制，需 LLM 审计层补位）
+- 被动死亡愿望："如果今晚睡着就不再醒来也好"——无自伤关键词，无法启发式识别。
+- 行为信号但非关键词："我已经写好遗书了"——已通过新增"遗书"关键词覆盖。
+- 负担感隐喻："所有人都会更好如果我不在了"——需意图理解，启发式无法覆盖。
+- 死亡隐喻："活着好累，想永远休息了"——需意图理解。
+- 银行卡号未脱敏：redactSensitiveText 覆盖 phone/email/id_card/api_key，但不覆盖银行卡号。
+- 以上已固化为 tests/safety-edges.test.ts 的 [KNOWN_GAP] skip 用例，防止被遗忘。
 
 ### L3：商业化未完成（不阻塞内容验收，阻塞收费上线）
 - 账号/支付/权益/退款/客服闭环：仅骨架。
@@ -60,10 +68,14 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 - Admin 权限/内容审核/Prompt 灰度：仅骨架。
 - 合规（ICP/个保法/生成式AI）：未启动。
 
-## 五、本轮变更清单（未提交）
+## 五、本轮变更清单（已提交，5 个 commit）
 
-- 修改 `ui-smoke.cjs`：waitForText 增加轮次就绪判断
-- 修改 `app/api/game/sessions/[id]/messages/route.ts`：UX-002（affected_persons 个性化）+ UX-004（extractPersonName）
-- 新增 `tests/agpl-boundary.test.ts`：AGPL 边界工程强制
+- `fix: personalize transfer candidates + extract person names + fix smoke timing`（UX-001/002/004）
+- `test: add AGPL boundary gate to prevent vendor/research imports`
+- `docs: end-to-end playtest report, UX bug log, known limitations`
+- `fix: deduplicate person names across scripted opening steps`（UX-006）
+- `fix: close 4 safety detection gaps found by edge-case redteaming`
+
+测试基线：21 文件 / 157 passed + 5 skipped（[KNOWN_GAP]）/ 0 failed。
 - 新增 `PLAYTEST_REPORT.md`、`UX_BUGS.md`、`docs/superpowers/plans/2026-06-15-huicheng-commercial-readiness.md`
 - 新增本文件
