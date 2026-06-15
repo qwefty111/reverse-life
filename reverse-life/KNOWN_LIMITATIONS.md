@@ -86,7 +86,8 @@ set "UI_BASE_URL=http://localhost:3000/game" && pnpm.cmd ui:smoke
 - `docs: record safety gap fixes and UX-006 resolution in bug log`
 - `fix: WorldInfo persons now constant-activated to persist across all game stages`
 - `docs: update KNOWN_LIMITATIONS for fusion layer verification`
+- `feat: persist LLM traces to llm_traces table (operational observability foundation)`
+- `feat: ui-smoke personalization assertion + docs`
 
-测试基线：22 文件 / 167 passed + 5 skipped（[KNOWN_GAP]）/ 0 failed。
-- 新增 `PLAYTEST_REPORT.md`、`UX_BUGS.md`、`docs/superpowers/plans/2026-06-15-huicheng-commercial-readiness.md`
-- 新增本文件
+测试基线：22 文件 / **169 passed + 5 skipped**（[KNOWN_GAP]）/ 0 failed。
+ui-smoke：最新代码全路径通过（含换乘候选个性化断言——验证玩家提到的"小苏"在换乘阶段被真实引用）。

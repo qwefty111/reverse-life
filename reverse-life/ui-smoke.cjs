@@ -370,6 +370,12 @@ async function main() {
     await waitForText(cdp, '确认这版路线，识别换乘站');
     await clickText(cdp, '确认这版路线，识别换乘站');
     await waitForText(cdp, '换乘：');
+    // 内容个性化断言：换乘候选应该引用玩家开场提到的人物（小苏）。
+    // 验证 UX-002/004/006 修复在真实端到端路径上生效。
+    const transferText = await evalInPage(cdp, 'document.body.innerText');
+    if (!transferText.includes('小苏')) {
+      throw new Error('换乘候选未个性化：页面换乘区域未出现玩家提到的人物"小苏"');
+    }
     await cdp.send('Page.reload');
     await waitForText(cdp, '以下站点支持改签');
     await waitForText(cdp, '换乘：');
