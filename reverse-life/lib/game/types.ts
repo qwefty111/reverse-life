@@ -9,6 +9,7 @@ export type GameState =
   | 'transfer_select'  // 换乘站选择
   | 'transfer_invest'  // 换乘站深度调查
   | 'parallel_life'    // 平行人生
+  | 'comparison_action'// 对照与当下行动
   | 'ended';
 
 export type SourceType = 'confirmed_fact' | 'self_interpretation' | 'ai_inference' | 'parallel_fiction';

@@ -16,6 +16,13 @@
 # production
 /build
 
+# local runtime data
+/data/*.db
+/data/*.db-*
+/.runtime/
+/research/
+speed-benchmark-report.json
+
 # misc
 .DS_Store
 *.pem
@@ -26,6 +33,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
 .env*.local
 
 # vercel

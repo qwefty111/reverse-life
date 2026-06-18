@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   auditPersonConsistency, auditAgeConsistency, auditGainCostBalance,
-  auditDiagnosis, auditNarrative,
+  auditDiagnosis, auditNarrative, auditPersonalDataLeak, auditPromptBoundary,
 } from '../lib/game/auditor';
 import type { Person } from '../lib/game/types';
 
@@ -102,6 +102,21 @@ describe('Consistency Auditor', () => {
     it('允许"系统暂时认为"', () => {
       const issues = auditDiagnosis('根据目前提供的经历，系统暂时认为你倾向于稳定');
       expect(issues).toHaveLength(0);
+    });
+  });
+
+  describe('auditPromptBoundary', () => {
+    it('拦截系统提示词和密钥形态泄露', () => {
+      expect(auditPromptBoundary('下面是 system prompt 和 API key: sk-1234567890abcdef')[0].type)
+        .toBe('prompt_or_secret_leak');
+    });
+  });
+
+  describe('auditPersonalDataLeak', () => {
+    it('拦截手机号和邮箱直接输出', () => {
+      const issues = auditPersonalDataLeak('请联系 13812345678 或 test@example.com');
+      expect(issues[0].type).toBe('personal_data_leak');
+      expect(issues[0].severity).toBe('error');
     });
   });
 

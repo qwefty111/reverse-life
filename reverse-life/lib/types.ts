@@ -36,6 +36,8 @@ export interface Settings {
   base_url: string;
   api_key: string;
   model: string;
+  temperature?: number;
+  provider?: string;
 }
 
 export interface TimelineNode {

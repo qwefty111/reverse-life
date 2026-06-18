@@ -66,7 +66,25 @@ export async function GET(
 
     case 'story': {
       // 历史消息
-      return NextResponse.json({ messages: await listMessages(id, 50) });
+      const messages = await listMessages(id, 50);
+      const lastInteractiveIndex = [...messages]
+        .map((message, index) => ({ message, index }))
+        .reverse()
+        .find(item => item.message.role !== 'user')?.index ?? -1;
+
+      return NextResponse.json({
+        messages: messages.map((message, index) => {
+          const metadata = parseMessageMetadata(message.metadata);
+          const shouldRestoreInteraction = index === lastInteractiveIndex;
+          return {
+            ...message,
+            metadata,
+            choices: shouldRestoreInteraction && Array.isArray(metadata?.choices) ? metadata.choices : undefined,
+            input_hint: shouldRestoreInteraction ? metadata?.input_hint : undefined,
+            feedback_type: shouldRestoreInteraction ? metadata?.feedback_type : undefined,
+          };
+        }),
+      });
     }
 
     case 'export': {
@@ -85,7 +103,16 @@ export async function GET(
       lines.push('## 人生章节');
       if (stages.length === 0) lines.push('（暂无）');
       for (const s of stages) {
-        lines.push(`- ${s.title}${s.start_age ? `（${s.start_age}-${s.end_age ?? '?'}岁）` : ''}${s.location ? ` @ ${s.location}` : ''}`);
+        const status = s.confirmed ? '已确认' : '未确认草稿';
+        lines.push(`- [${status}] ${s.title}${s.start_age ? `（${s.start_age}-${s.end_age ?? '?'}岁）` : ''}${s.location ? ` @ ${s.location}` : ''}`);
+      }
+      const chapterFeedback = evidence.filter(e => e.category === 'chapter_feedback');
+      if (chapterFeedback.length > 0) {
+        lines.push('');
+        lines.push('### 章节校准记录');
+        for (const item of chapterFeedback) {
+          lines.push(`- [${item.source_type}] ${item.content}`);
+        }
       }
       lines.push('');
       lines.push('## 关键事件');
@@ -104,6 +131,14 @@ export async function GET(
         lines.push(`- [${m.card_type}] ${m.title}${m.content ? `：${m.content}` : ''}`);
       }
       lines.push('');
+      const actionEvidence = evidence.filter(e => e.category === 'real_world_action');
+      if (actionEvidence.length > 0) {
+        lines.push('## 当下行动');
+        for (const item of actionEvidence) {
+          lines.push(`- [${item.source_type}] ${item.content}`);
+        }
+        lines.push('');
+      }
       lines.push('## 系统的理解');
       for (const inf of inferences) {
         const conf = inf.user_confirmed ? '✓' : '?';
@@ -119,15 +154,27 @@ export async function GET(
       lines.push('注：平行人生内容为虚构推演，不代表真实可能。');
       lines.push('现在未必是所有可能人生中最完美的一条，但它是唯一仍然可以继续改变的一条。');
 
+      const exportName = `huicheng-${session.nickname ?? 'anonymous'}.txt`;
+      const encodedName = encodeURIComponent(exportName);
+
       return new Response(lines.join('\n'), {
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
-          'Content-Disposition': `attachment; filename="huicheng-${session.nickname ?? 'anonymous'}.txt"`,
+          'Content-Disposition': `attachment; filename="huicheng-export.txt"; filename*=UTF-8''${encodedName}`,
         },
       });
     }
 
     default:
       return NextResponse.json({ error: `未知类型: ${type}` }, { status: 400 });
+  }
+}
+
+function parseMessageMetadata(raw: string | null): any {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
 }

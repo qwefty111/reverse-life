@@ -1,0 +1,89 @@
+[
+  {
+    "id": "career-ai-ningbo",
+    "nickname": "林晚",
+    "age": "32岁",
+    "city": "宁波",
+    "currentActivityChoice": "work",
+    "absencePerson": "我女朋友小苏",
+    "absenceReason": "她会担心我，也一直支持我转行做 AI 软件开发",
+    "luggageChoice": "work",
+    "recentPerson": "最近一年最重要的人还是小苏",
+    "relationshipMeaning": "经常联系，她给我陪伴和支持，也提醒我别把自己压得太紧",
+    "routeFocusChoice": "work_origin",
+    "pastLines": [
+      "我大学学的是机械，毕业后先在工厂干了两年，25岁才转行做编程",
+      "转行的时候我妈特别反对，觉得我放弃铁饭碗不靠谱",
+      "2018年我一个人来宁波，谁都不认识，从初级程序员做起",
+      "现在负责一个 AI 产品的后端，团队 5 个人，压力挺大但也算喜欢"
+    ],
+    "transferAnswers": [
+      "继续工厂稳定路线、转行编程、先兼职学习。",
+      "妈妈反对，小苏支持，我自己想要更多成长。",
+      "机械背景、少量存款、下班后学习时间、没有行业人脉。",
+      "更早获得信息和支持，更少孤军奋战。",
+      "可能失去工厂稳定感和部分旧关系。"
+    ],
+    "expectedChapterWords": ["AI", "团队"],
+    "forbiddenChapterWords": [],
+    "expectedTransferWords": ["编程", "宁波", "重要人物"]
+  },
+  {
+    "id": "teacher-family-hangzhou",
+    "nickname": "沈青",
+    "age": "29岁",
+    "city": "杭州",
+    "currentActivityChoice": "study",
+    "absencePerson": "我妈妈",
+    "absenceReason": "她需要我照顾外婆，也希望我考编稳定一点",
+    "luggageChoice": "family",
+    "recentPerson": "最近一年最重要的人是外婆",
+    "relationshipMeaning": "我经常回去照顾她，家里也会因此影响我的工作安排",
+    "routeFocusChoice": "recent_change",
+    "pastLines": [
+      "大学学的是师范，毕业后在培训机构教了三年，26岁决定考编",
+      "那时候家里希望我回老家，外婆身体不好，需要有人照顾",
+      "2021年我来到杭州，一边代课一边准备考试",
+      "现在在一所学校做语文老师，也继续照顾家里"
+    ],
+    "transferAnswers": [
+      "继续培训机构、全力考编、先回老家照顾家里。",
+      "妈妈、外婆、同事和我自己对稳定的期待都影响了决定。",
+      "师范背景、教学经验、有限积蓄、家里照护责任。",
+      "更早协调工作和家庭责任，不把自己拖到太累。",
+      "可能失去杭州的机会和一部分独立生活。"
+    ],
+    "expectedChapterWords": ["老师", "学校", "照顾"],
+    "forbiddenChapterWords": ["AI 产品"],
+    "expectedTransferWords": ["考编", "杭州", "重要人物"]
+  },
+  {
+    "id": "small-business-chengdu",
+    "nickname": "许舟",
+    "age": "35岁",
+    "city": "成都",
+    "currentActivityChoice": "business",
+    "absencePerson": "合伙人阿杰",
+    "absenceReason": "他会担心店里的排班，也知道我最近资金压力很大",
+    "luggageChoice": "money",
+    "recentPerson": "最近一年最重要的人是合伙人阿杰",
+    "relationshipMeaning": "我们几乎每天联系，他支持我，但也会提醒我别太冒险",
+    "routeFocusChoice": "recent_change",
+    "pastLines": [
+      "大学学市场营销，毕业后做销售，28岁辞职创业开咖啡店",
+      "合伙人阿杰支持我，但我爸觉得风险太大",
+      "2020年我搬到成都，店开在老城区",
+      "现在经营一家小店，收入不稳定但喜欢和客人聊天"
+    ],
+    "transferAnswers": [
+      "继续做销售、辞职创业、先兼职试水。",
+      "阿杰支持我，我爸反对，我自己想掌握生活节奏。",
+      "销售经验、少量存款、合伙人、对本地客群的判断。",
+      "更早算清现金流和风险，不只凭热情往前冲。",
+      "可能失去创业带来的自由感和后来认识的客人。"
+    ],
+    "expectedChapterWords": ["小店", "创业", "现金流"],
+    "forbiddenChapterWords": ["AI 产品"],
+    "expectedTransferWords": ["创业", "成都", "重要人物"]
+  }
+]

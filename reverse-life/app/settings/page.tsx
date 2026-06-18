@@ -16,7 +16,7 @@ export default function SettingsPage() {
       .then(d => {
         if (d?.base_url) {
           setBaseUrl(d.base_url);
-          setApiKey(d.api_key);
+          setApiKey('');
           setModel(d.model);
         }
       })
@@ -66,8 +66,8 @@ export default function SettingsPage() {
       <Link href="/" className="text-sm text-gray-400 hover:text-gray-600">← 返回首页</Link>
       <h1 className="text-2xl font-bold mt-4 mb-2">LLM 配置</h1>
       <p className="text-sm text-gray-500 mb-8">
-        兼容 OpenAI 协议（GLM / 通义 / Kimi / DeepSeek / OpenAI 等），仅改 base_url。
-        key 仅存服务端，浏览器永不接触。
+        生产环境默认读取 .env 中的 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL。
+        页面保存的配置仅在 ALLOW_DB_LLM_SETTINGS=1 的本地开发模式下启用，API Key 保存后不会回显。
       </p>
 
       <div className="space-y-5">
@@ -86,7 +86,7 @@ export default function SettingsPage() {
           <input
             className="w-full border rounded-lg p-2.5 mt-1 focus:ring-2 focus:ring-black focus:border-transparent outline-none"
             type="password"
-            placeholder="sk-..."
+            placeholder="sk-...（保存后不再回显）"
             value={apiKey}
             onChange={e => setApiKey(e.target.value)}
           />

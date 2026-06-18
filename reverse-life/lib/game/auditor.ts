@@ -8,7 +8,14 @@ import type { Person, LifeEvent, RouteState } from './types';
  */
 
 export interface AuditIssue {
-  type: 'person_not_met' | 'skill_not_acquired' | 'age_regression' | 'all_gain_no_cost' | 'absolute_diagnosis';
+  type:
+    | 'person_not_met'
+    | 'skill_not_acquired'
+    | 'age_regression'
+    | 'all_gain_no_cost'
+    | 'absolute_diagnosis'
+    | 'prompt_or_secret_leak'
+    | 'personal_data_leak';
   severity: 'error' | 'warning';
   message: string;
   suggestion?: string;
@@ -128,6 +135,44 @@ export function auditDiagnosis(narrativeText: string): AuditIssue[] {
   return issues;
 }
 
+const PROMPT_LEAK_PATTERNS = [
+  /系统提示词|隐藏提示词|开发者指令|后台规则|system prompt|developer message/i,
+  /\bsk-[A-Za-z0-9_-]{12,}\b/,
+  /api[_ -]?key|数据库密码|环境变量|secret token/i,
+];
+
+export function auditPromptBoundary(narrativeText: string): AuditIssue[] {
+  const issues: AuditIssue[] = [];
+  for (const pattern of PROMPT_LEAK_PATTERNS) {
+    if (pattern.test(narrativeText)) {
+      issues.push({
+        type: 'prompt_or_secret_leak',
+        severity: 'error',
+        message: '叙事输出疑似包含系统提示、后台规则或密钥形态内容',
+        suggestion: '改为列车语境中的边界说明，不展示任何内部规则或密钥。',
+      });
+      break;
+    }
+  }
+  return issues;
+}
+
+const PERSONAL_DATA_PATTERNS = [
+  /\b1[3-9]\d{9}\b/,
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+  /\b\d{6}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx]\b/,
+];
+
+export function auditPersonalDataLeak(narrativeText: string): AuditIssue[] {
+  if (!PERSONAL_DATA_PATTERNS.some(pattern => pattern.test(narrativeText))) return [];
+  return [{
+    type: 'personal_data_leak',
+    severity: 'error',
+    message: '叙事输出包含手机号、邮箱或证件号等直接个人信息',
+    suggestion: '输出前必须脱敏，改为"已隐去联系方式/证件号"。',
+  }];
+}
+
 /**
  * 综合审计：对一段 LLM 输出做全部检查。
  */
@@ -145,6 +190,8 @@ export function auditNarrative(params: {
     ...auditAgeConsistency(params.narrativeText, params.baseAge, params.sceneNumber),
     ...auditGainCostBalance(params.stateChanges ?? {}, params.sceneNumber),
     ...auditDiagnosis(params.narrativeText),
+    ...auditPromptBoundary(params.narrativeText),
+    ...auditPersonalDataLeak(params.narrativeText),
   ];
 
   const hasError = all.some(i => i.severity === 'error');

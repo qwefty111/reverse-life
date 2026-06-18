@@ -13,11 +13,12 @@ services:
     environment:
       - NODE_ENV=production
       - NEXT_TELEMETRY_DISABLED=1
-      # LLM 配置通过 /settings 页面设置，存入 SQLite。
-      # 如需用环境变量预设，取消注释：
-      # - LLM_BASE_URL=https://api.deepseek.com/v1
-      # - LLM_API_KEY=sk-xxx
-      # - LLM_MODEL=deepseek-v4-pro
+      - APP_DB_PATH=/app/data/app.db
+      # LLM 配置从 .env 文件读取（.env 不入 git）
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-deepseek-chat}
+      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
     volumes:
       # 持久化 SQLite 数据（玩家存档、人生碎片、LLM 配置）
       - app-data:/app/data

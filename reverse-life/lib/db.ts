@@ -17,6 +17,8 @@ export const settingsSchema = z.object({
   base_url: z.string().url(),
   api_key: z.string().min(1),
   model: z.string().min(1),
+  temperature: z.number().min(0).max(2).optional(),
+  provider: z.string().optional(),
 });
 
 export const fragmentSchema = z.object({
@@ -48,6 +50,23 @@ export interface Db {
   getFragment(id: number): Fragment | null;
   clear(): void;
   close(): void;
+}
+
+function envSettings(): Settings | null {
+  const base_url = process.env.LLM_BASE_URL;
+  const api_key = process.env.LLM_API_KEY;
+  const model = process.env.LLM_MODEL;
+  const provider = process.env.LLM_PROVIDER;
+  if (!base_url || !api_key || !model) return null;
+  const rawTemperature = process.env.LLM_TEMPERATURE;
+  const temperature = rawTemperature == null ? undefined : Number(rawTemperature);
+  return {
+    base_url,
+    api_key,
+    model,
+    ...(provider ? { provider } : {}),
+    ...(Number.isFinite(temperature) ? { temperature } : {}),
+  };
 }
 
 export async function createDb(opts: DbOptions = {}): Promise<Db> {
@@ -189,6 +208,17 @@ export async function createDb(opts: DbOptions = {}): Promise<Db> {
           route_dependent INTEGER DEFAULT 0
         );
 
+        CREATE TABLE IF NOT EXISTS relationships (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          person_a_id INTEGER,
+          person_b_id INTEGER,
+          relation_type TEXT,
+          route_id TEXT,
+          confidence REAL DEFAULT 0.5,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
         CREATE TABLE IF NOT EXISTS trait_signals (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           session_id TEXT NOT NULL,
@@ -273,11 +303,160 @@ export async function createDb(opts: DbOptions = {}): Promise<Db> {
           confidence REAL DEFAULT 0.5,
           user_confirmed INTEGER DEFAULT 0
         );
+
+        -- ===== Commercial readiness / content operations =====
+        CREATE TABLE IF NOT EXISTS flow_versions (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          locale TEXT DEFAULT 'zh-CN',
+          status TEXT DEFAULT 'draft',
+          editorial_goal TEXT,
+          review_gates TEXT,
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS content_nodes (
+          id TEXT PRIMARY KEY,
+          flow_version_id TEXT NOT NULL,
+          act TEXT NOT NULL,
+          ord INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          purpose TEXT NOT NULL,
+          collects TEXT,
+          player_emotion TEXT,
+          visible_feedback TEXT,
+          next_suspense TEXT,
+          skip_strategy TEXT,
+          fallback_strategy TEXT,
+          action_json TEXT NOT NULL,
+          critical INTEGER DEFAULT 0,
+          review_status TEXT DEFAULT 'editorial_review',
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS copy_variants (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          content_node_id TEXT NOT NULL,
+          variant_key TEXT NOT NULL,
+          copy_text TEXT NOT NULL,
+          tone_tags TEXT,
+          status TEXT DEFAULT 'draft',
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS prompt_versions (
+          id TEXT PRIMARY KEY,
+          module_name TEXT NOT NULL,
+          provider_family TEXT DEFAULT 'openai_compatible',
+          prompt_text TEXT NOT NULL,
+          output_schema TEXT,
+          status TEXT DEFAULT 'draft',
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS content_reviews (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          content_node_id TEXT,
+          reviewer TEXT,
+          result TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS safety_rules (
+          id TEXT PRIMARY KEY,
+          rule_type TEXT NOT NULL,
+          pattern TEXT NOT NULL,
+          severity TEXT DEFAULT 'warning',
+          response_template TEXT,
+          enabled INTEGER DEFAULT 1,
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS consent_records (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_key TEXT NOT NULL,
+          consent_type TEXT NOT NULL,
+          version TEXT NOT NULL,
+          granted INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS support_reports (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT,
+          user_key TEXT,
+          report_type TEXT NOT NULL,
+          content TEXT NOT NULL,
+          status TEXT DEFAULT 'open',
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS entitlements (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_key TEXT NOT NULL,
+          entitlement_type TEXT NOT NULL,
+          balance INTEGER DEFAULT 0,
+          expires_at TEXT,
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS orders (
+          id TEXT PRIMARY KEY,
+          user_key TEXT NOT NULL,
+          product_code TEXT NOT NULL,
+          amount_cents INTEGER NOT NULL,
+          currency TEXT DEFAULT 'CNY',
+          status TEXT DEFAULT 'created',
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS payment_events (
+          id TEXT PRIMARY KEY,
+          order_id TEXT NOT NULL,
+          provider TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          processed INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          actor TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target_type TEXT,
+          target_id TEXT,
+          metadata TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS llm_traces (
+          id TEXT PRIMARY KEY,
+          session_id TEXT,
+          flow_version_id TEXT,
+          content_node_id TEXT,
+          prompt_version_id TEXT,
+          model TEXT,
+          status TEXT,
+          latency_ms INTEGER,
+          token_count INTEGER,
+          cost_cents INTEGER,
+          safety_hit TEXT,
+          error_message TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
       `);
       persist();
       return instance;
     },
     getSettings() {
+      const env = envSettings();
+      if (env) return env;
+      if (!opts.memory && process.env.ALLOW_DB_LLM_SETTINGS !== '1') return null;
       const stmt = db.prepare('SELECT base_url, api_key, model FROM settings WHERE id = 1');
       if (stmt.step()) {
         const row = stmt.getAsObject() as any;
@@ -352,7 +531,7 @@ export async function createDb(opts: DbOptions = {}): Promise<Db> {
 let singletonDb: Promise<Db> | null = null;
 export function getDb(filePath?: string): Promise<Db> {
   if (!singletonDb) {
-    const fp = filePath || path.join(process.cwd(), 'data', 'app.db');
+    const fp = filePath || process.env.APP_DB_PATH || path.join(process.cwd(), 'data', 'app.db');
     singletonDb = createDb({ filePath: fp }).then(db => {
       db.migrate();
       return db;

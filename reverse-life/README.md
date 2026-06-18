@@ -1,61 +1,91 @@
 # 《回程》— AI 文字人生互动游戏
 
-> 你在一列穿越自己人生的列车上醒来。从现在的生活开始，通过自然的剧情对话回顾真实人生，在重要节点换乘，体验"如果当初"的平行线路。
-
-**主题**：现在未必是所有可能人生中最完美的一条，但它是唯一仍然可以继续改变的一条。
-
----
+你在一列穿越自己人生的列车上醒来。从现在的生活开始，通过剧情对话回顾真实人生，在重要节点换乘，体验另一条可能线路。
 
 ## 快速开始
-
-### 前置条件
-- Node.js 20+（开发用 24 LTS）
-- 一个 OpenAI 兼容的 LLM API（DeepSeek / GLM / OpenAI / Kimi 等均可）
-
-### 启动
 
 ```bash
 cd reverse-life
 pnpm install
 pnpm build
-pnpm start            # → http://localhost:3000
+pnpm start
 ```
 
-### 配置 LLM
+打开 `http://localhost:3000/game`。
 
-打开 `http://localhost:3000/settings`，填写 Base URL / API Key / Model，点"测试连接"。
+## LLM 配置
 
-### 进入游戏
-
-`http://localhost:3000/game` → 从首页点"登上《回程》列车"。
-
----
-
-## 玩法
-
-1. **醒来**：补全车票（称呼）
-2. **现在的车厢**：自然对话，系统隐性采集当前生活/责任/人物
-3. **来时的路线**：选探索方向，追问关键转折
-4. **换乘站**：系统识别 3 个"如果当初"节点
-5. **平行人生**：换乘，进入另一条人生的第一站
-
-**任何时候**：输入"这不准确"修正 / "暂时不回答"跳过 / 侧边栏查看车票线路记忆卡人物 / 删除全部数据。
-
----
-
-## 开发
+生产默认只读取环境变量：
 
 ```bash
-pnpm test             # 59 个测试
-pnpm dev              # 热更新开发
+LLM_BASE_URL=https://api.example.com/v1
+LLM_API_KEY=sk-...
+LLM_MODEL=...
+LLM_TEMPERATURE=0.8
 ```
 
-文档：[ARCHITECTURE.md](./ARCHITECTURE.md) · [ASSUMPTIONS.md](./ASSUMPTIONS.md) · [PROMPTS.md](./PROMPTS.md) · [PRIVACY.md](./PRIVACY.md)
+`/settings` 页面保存的配置仅在 `ALLOW_DB_LLM_SETTINGS=1` 的本地开发模式下启用，API Key 不会被 GET 回显。
 
-## 公网部署
+## 本地数据
+
+原型默认使用 sql.js SQLite。建议本地试玩时设置：
 
 ```bash
-cloudflared tunnel --url http://localhost:3000
+APP_DB_PATH=.runtime/app.db
 ```
 
-License: MIT
+`.runtime/` 已被忽略，适合放本地会话、试玩数据和临时数据库。公开收费上线前应迁移到 MySQL/PostgreSQL。
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+如果 Docker Desktop 报 `Virtualization support not detected`，需要先在宿主机 BIOS/UEFI 启用 Intel VT-x / AMD-V，并在 Windows 启用 WSL2/虚拟机平台或 Hyper-V。这个不是项目代码能打开的开关。
+
+## 验证
+
+```bash
+npx tsc --noEmit
+pnpm lint
+pnpm test
+pnpm build
+```
+
+服务启动后跑完整试玩：
+
+```bash
+node e2e-walkthrough.cjs
+node golden-regression.cjs
+node ui-smoke.cjs
+```
+
+也可以用独立端口和独立 SQLite 文件一键跑完整商业化原型验收：
+
+```bash
+node verify-commercial.cjs
+```
+
+内容与商业化 readiness：
+
+```bash
+curl http://localhost:3000/api/content/flow
+curl http://localhost:3000/api/admin/content-readiness
+```
+
+SillyTavern 源码已保留在 `research/SillyTavern`，关键文件也已按 AGPL-3.0 直接复制到 `vendor/sillytavern`，随开源发布保留来源。当前已把 WorldInfo/Lorebook 式上下文激活、PromptManager slot/order、extension prompt injection、token 预算估算和 OpenAI-compatible provider routing 接入《回程》主叙事链路，并提供 `GET /api/game/sessions/:id/world-info` 与 `GET /api/admin/prompt-slots` 调试接口。
+
+当前仓库已加入商业化内容系统、内容圣经、五幕换乘调查、投诉/授权/权益接口骨架；但真实公开收费上线仍需完成账号、支付、生产数据库、管理后台、合规评估和云端运维，详见 [COMMERCIALIZATION.md](./COMMERCIALIZATION.md)。
+
+## 文档
+
+- [ACCEPTANCE.md](./ACCEPTANCE.md)
+- [API.md](./API.md)
+- [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [ASSUMPTIONS.md](./ASSUMPTIONS.md)
+- [CONTENT_BIBLE.md](./CONTENT_BIBLE.md)
+- [COMMERCIALIZATION.md](./COMMERCIALIZATION.md)
+- [PROMPTS.md](./PROMPTS.md)
+- [PRIVACY.md](./PRIVACY.md)
+- [SILLYTAVERN_INTEGRATION.md](./SILLYTAVERN_INTEGRATION.md)

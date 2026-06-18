@@ -9,6 +9,14 @@ data
 !README.md
 tests
 vitest.config.ts
+vitest.config.mjs
 data.db
 data.db-journal
 data.db-wal
+research
+vendor
+.runtime
+docs
+*.cjs
+golden-samples.json
+speed-benchmark-report.json

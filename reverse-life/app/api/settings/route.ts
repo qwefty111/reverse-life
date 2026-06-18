@@ -6,7 +6,15 @@ export const runtime = 'nodejs';
 
 export async function GET() {
   const db = await getDb();
-  return NextResponse.json(db.getSettings());
+  const settings = db.getSettings();
+  if (!settings) return NextResponse.json(null);
+  return NextResponse.json({
+    base_url: settings.base_url,
+    model: settings.model,
+    provider: settings.provider,
+    temperature: settings.temperature,
+    api_key_set: settings.api_key.length > 0,
+  });
 }
 
 export async function POST(req: NextRequest) {

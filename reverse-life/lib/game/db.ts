@@ -74,7 +74,7 @@ export async function deleteSession(id: string): Promise<void> {
   db._raw.run(`DELETE FROM route_states WHERE route_id IN (SELECT id FROM routes WHERE session_id = ?)`, [id]);
   db._raw.run(`DELETE FROM story_scenes WHERE route_id IN (SELECT id FROM routes WHERE session_id = ?)`, [id]);
   // 2. 再删其余 session_id 表（含 routes）
-  for (const t of ['messages', 'evidence_items', 'life_stages', 'life_events', 'persons',
+  for (const t of ['messages', 'evidence_items', 'life_stages', 'life_events', 'persons', 'relationships',
     'trait_signals', 'memory_cards', 'decision_nodes', 'routes', 'inferences']) {
     db._raw.run(`DELETE FROM ${t} WHERE session_id = ?`, [id]);
   }
@@ -113,7 +113,7 @@ export async function listMessages(sessionId: string, limit = 30): Promise<ChatM
 
 // ── Evidence ──
 export async function addEvidence(sessionId: string, content: string, sourceType: SourceType,
-  category?: string, timeRange?: string, confidence = 0.5): Promise<number> {
+  category?: string, timeRange?: string | null, confidence = 0.5): Promise<number> {
   const db = await getDb();
   db._raw.run(
     `INSERT INTO evidence_items (session_id, content, source_type, category, time_range, confidence)
@@ -123,6 +123,23 @@ export async function addEvidence(sessionId: string, content: string, sourceType
   const r = db._raw.exec('SELECT last_insert_rowid()');
   db._persist();
   return (r[0]?.values[0]?.[0] as number) ?? 0;
+}
+
+export async function updateEvidence(id: number, patch: Partial<EvidenceItem>): Promise<void> {
+  const db = await getDb();
+  const allowed = ['content', 'source_type', 'category', 'time_range', 'confidence', 'confirmation_status', 'sensitive_level'];
+  const sets: string[] = [];
+  const vals: any[] = [];
+  for (const k of allowed) {
+    if (k in patch) {
+      sets.push(`${k} = ?`);
+      vals.push((patch as any)[k]);
+    }
+  }
+  if (sets.length === 0) return;
+  vals.push(id);
+  db._raw.run(`UPDATE evidence_items SET ${sets.join(', ')} WHERE id = ?`, vals);
+  db._persist();
 }
 
 export async function listEvidence(sessionId: string): Promise<EvidenceItem[]> {
@@ -142,13 +159,20 @@ export async function listEvidence(sessionId: string): Promise<EvidenceItem[]> {
 export async function upsertLifeStage(sessionId: string, stage: Partial<LifeStage>): Promise<number> {
   const db = await getDb();
   if (stage.id) {
-    db._raw.run(
-      `UPDATE life_stages SET title=?, start_age=?, end_age=?, location=?, role=?, core_goal=?,
-       resources=?, constraints=?, emotion=?, confirmed=?, ord=? WHERE id=?`,
-      [str(stage.title), stage.start_age ?? null, stage.end_age ?? null, str(stage.location),
-       str(stage.role), str(stage.core_goal), str(stage.resources), str(stage.constraints),
-       str(stage.emotion), stage.confirmed ?? 0, stage.ord ?? 0, stage.id]
-    );
+    const allowed = ['title', 'start_age', 'end_age', 'location', 'role', 'core_goal',
+      'resources', 'constraints', 'emotion', 'confirmed', 'ord'];
+    const sets: string[] = [];
+    const vals: any[] = [];
+    for (const k of allowed) {
+      if (k in stage) {
+        sets.push(`${k}=?`);
+        vals.push((stage as any)[k] ?? null);
+      }
+    }
+    if (sets.length > 0) {
+      vals.push(stage.id);
+      db._raw.run(`UPDATE life_stages SET ${sets.join(', ')} WHERE id=?`, vals);
+    }
     db._persist();
     return stage.id;
   }
@@ -313,16 +337,23 @@ export async function listRoutes(sessionId: string): Promise<Route[]> {
 }
 
 export async function addScene(routeId: string, order: number, sceneType: string,
-  sceneText?: string, choices?: any[]): Promise<number> {
+  sceneText?: string, choices?: any[], stateChanges?: any): Promise<number> {
   const db = await getDb();
   db._raw.run(
-    `INSERT INTO story_scenes (route_id, scene_order, scene_type, scene_text, available_choices)
-     VALUES (?, ?, ?, ?, ?)`,
-    [routeId, order, sceneType, sceneText ?? null, choices ? JSON.stringify(choices) : null]
+    `INSERT INTO story_scenes (route_id, scene_order, scene_type, scene_text, available_choices, state_changes)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [routeId, order, sceneType, sceneText ?? null, choices ? JSON.stringify(choices) : null,
+      stateChanges ? JSON.stringify(stateChanges) : null]
   );
   const r = db._raw.exec('SELECT last_insert_rowid()');
   db._persist();
   return (r[0]?.values[0]?.[0] as number) ?? 0;
+}
+
+export async function updateSceneChoice(sceneId: number, chosenResult: string): Promise<void> {
+  const db = await getDb();
+  db._raw.run(`UPDATE story_scenes SET chosen_result = ?, status = 'completed' WHERE id = ?`, [chosenResult, sceneId]);
+  db._persist();
 }
 
 export async function listScenes(routeId: string): Promise<StoryScene[]> {
@@ -361,6 +392,23 @@ export async function listInferences(sessionId: string): Promise<Inference[]> {
     o.user_confirmed = Number(o.user_confirmed);
     return o as Inference;
   });
+}
+
+export async function updateInference(id: number, patch: Partial<Inference>): Promise<void> {
+  const db = await getDb();
+  const allowed = ['content', 'supporting_evidence', 'opposing_evidence', 'confidence', 'user_confirmed'];
+  const sets: string[] = [];
+  const vals: any[] = [];
+  for (const k of allowed) {
+    if (k in patch) {
+      sets.push(`${k} = ?`);
+      vals.push((patch as any)[k]);
+    }
+  }
+  if (sets.length === 0) return;
+  vals.push(id);
+  db._raw.run(`UPDATE inferences SET ${sets.join(', ')} WHERE id = ?`, vals);
+  db._persist();
 }
 
 // ── Trait Signals ──
